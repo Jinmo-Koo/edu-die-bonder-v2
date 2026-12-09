@@ -107,15 +107,15 @@ IDLE → PREHEAT(150 °C) → DISPENSE → ALIGN(비전 Δ<1 µm) → PICKUP(진
 
 | # | 문제 | 해결 | 효과 |
 |---|---|---|---|
-| TS-01 | 100 W 히터로 400 °C 미도달 | 열용량 78 % 축소, 300 W, 하향 열손실 차단 | 43분 → 1.4분 |
-| TS-02 | 하부 정밀 스테이지 과열 | ZrO₂ 4점 지지 + 공랭 냉각판 | 71 °C → 27 °C |
-| TS-03 | 히터 포화 시 적분 와인드업 | 조건부 적분 + 램프 + 피드포워드 | 오버슈트 198 °C → 1.8 °C |
-| TS-04 | 열팽창으로 정렬 위치 드리프트 | 대칭(키네마틱) 고정 + 공정온도 정렬 | 편측 고정 시 180 µm → 대칭 고정 시 이론상 0 |
-| TS-05 | 강성 직결 Z에서 진동/열팽창이 하중으로 증폭 | 10 N/mm 컴플라이언스 + 폐루프 PI | RMS 2.14 → 0.09 N |
-| TS-06 | 25 mm 렌즈 분해능 부족 | 2× 텔레센트릭 + 서브픽셀 NCC | ±1 µm 77 % → 100 % |
-| TS-07 | 비전 측정 0.5 px 계통 오차 | 아핀 절편(티칭 원점) 기준 측정 | 바이어스 5.2 → 0.2 µm |
-| TS-08 | 센서 샘플링이 10 ms 루프보다 느림 | AD8495+ADS1115(860 SPS), NAU7802(320 SPS) | 10 ms 루프 성립 |
-| TS-09 | 이상 상황 대응 없음 | 인터락 10종 + FAULT 래치 + 하드웨어 2중 차단 | SIL 7/7 PASS |
+| [TS-01](https://github.com/Jinmo-Koo/edu-die-bonder-v2/issues/1) | 100 W 히터로 400 °C 미도달 | 열용량 78 % 축소, 300 W, 하향 열손실 차단 | 43분 → 1.4분 |
+| [TS-02](https://github.com/Jinmo-Koo/edu-die-bonder-v2/issues/2) | 하부 정밀 스테이지 과열 | ZrO₂ 4점 지지 + 공랭 냉각판 | 71 °C → 27 °C |
+| [TS-03](https://github.com/Jinmo-Koo/edu-die-bonder-v2/issues/3) | 히터 포화 시 적분 와인드업 | 조건부 적분 + 램프 + 피드포워드 | 오버슈트 198 °C → 1.8 °C |
+| [TS-04](https://github.com/Jinmo-Koo/edu-die-bonder-v2/issues/4) | 열팽창으로 정렬 위치 드리프트 | 대칭(키네마틱) 고정 + 공정온도 정렬 | 편측 고정 시 180 µm → 대칭 고정 시 이론상 0 |
+| [TS-05](https://github.com/Jinmo-Koo/edu-die-bonder-v2/issues/5) | 강성 직결 Z에서 진동/열팽창이 하중으로 증폭 | 10 N/mm 컴플라이언스 + 폐루프 PI | RMS 2.14 → 0.09 N |
+| [TS-06](https://github.com/Jinmo-Koo/edu-die-bonder-v2/issues/6) | 25 mm 렌즈 분해능 부족 | 2× 텔레센트릭 + 서브픽셀 NCC | ±1 µm 77 % → 100 % |
+| [TS-07](https://github.com/Jinmo-Koo/edu-die-bonder-v2/issues/7) | 비전 측정 0.5 px 계통 오차 | 아핀 절편(티칭 원점) 기준 측정 | 바이어스 5.2 → 0.2 µm |
+| [TS-08](https://github.com/Jinmo-Koo/edu-die-bonder-v2/issues/8) | 센서 샘플링이 10 ms 루프보다 느림 | AD8495+ADS1115(860 SPS), NAU7802(320 SPS) | 10 ms 루프 성립 |
+| [TS-09](https://github.com/Jinmo-Koo/edu-die-bonder-v2/issues/9) | 이상 상황 대응 없음 | 인터락 10종 + FAULT 래치 + 하드웨어 2중 차단 | SIL 7/7 PASS |
 
 ## 6. 라이선스
 교육 목적 공개 (MIT). 부품 모델명은 중간 설계에서 사용한 MISUMI 카탈로그 기준이며, v2 신규 부품은 사양만 명시했습니다(`docs/BOM.md`).
