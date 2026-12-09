@@ -86,7 +86,7 @@ Windows는 `tools/run_all.sh` 대신 각 `python sim/*.py`를 실행하고, 펌�
 
 **기능 시연 영상 (54초)**: `media/sim3d_demo/`
 - `sim3d_demo_54s_자막.mp4`: 실제 시뮬레이터 조작 녹화 + 자막 (시점 조작 → 부품 정보 → 자동 공정 → 비전 정렬 → 가압·가열 → 고장 주입·인터락 → 수동 조작)
-- `sim3d_demo_54s.mp4`: 같은 영상 무음 원본 / `sim3d_demo_script.md`: 구간별 화면 동작·나레이션 시간표 / `sim3d_demo_54s.srt`: 자막
+- `sim3d_demo_54s_voice.mp4`: 같은 영상 + 직접 녹음한 음성 나레이션 / `sim3d_demo_54s.mp4`: 무음 원본 / `sim3d_demo_script.md`: 구간별 화면 동작·나레이션 시간표 / `sim3d_demo_54s.srt`: 자막
 
 ### 발표 자료
 
