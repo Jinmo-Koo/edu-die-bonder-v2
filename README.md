@@ -40,6 +40,7 @@ edu-die-bonder-v2/
 │   ├── edu_die_bonder/  #  ESP32-S3 Arduino 스케치 (센서/액추에이터 I/O, 시리얼 프로토콜)
 │   └── test/sim_host.cpp#  가상 장비에 코어를 연결한 SIL 시험 7종
 ├── media/               #  시연 영상 생성(make_video.py), 나레이션 원고/합성(add_narration.py)
+│   └── sim3d_demo/      #  3D 시뮬레이터 실제 조작 녹화 54초 + 대본·시간표·자막
 ├── docs/
 │   ├── TROUBLESHOOTING.md  # 트러블슈팅 로그 (문제 → 원인 → 해결 → 정량 효과)
 │   ├── BOM.md              # v2 부품표
@@ -83,10 +84,14 @@ Windows는 `tools/run_all.sh` 대신 각 `python sim/*.py`를 실행하고, 펌�
 - 수동 조작 모드: X·Y·θ·Z 조그, 진공·예열·토출 개별 시험
 - 안티와인드업 / 툴 피드포워드 / 컴플라이언스 스프링을 꺼서 v1 방식과 비교
 
+**기능 시연 영상 (54초)**: `media/sim3d_demo/`
+- `sim3d_demo_54s_자막.mp4`: 실제 시뮬레이터 조작 녹화 + 자막 (시점 조작 → 부품 정보 → 자동 공정 → 비전 정렬 → 가압·가열 → 고장 주입·인터락 → 수동 조작)
+- `sim3d_demo_54s.mp4`: 같은 영상 무음 원본 / `sim3d_demo_script.md`: 구간별 화면 동작·나레이션 시간표 / `sim3d_demo_54s.srt`: 자막
+
 ### 발표 자료
 
 `node tools/build_deck.js` (pptxgenjs) → `docs/report/교육용다이본더_v2_기말발표_20251016_구진모.pptx`.
-중간 과제의 MISUMI 실물 부품 CAD 조립과, CAD가 없는 부품을 조건 만족 형상으로 가정한 방법을 3~4쪽에, 3D 시뮬레이터 시연·화면 구성·기능을 14~16쪽에 정리했습니다.
+중간 과제의 MISUMI 실물 부품 CAD 조립과, CAD가 없는 부품을 조건 만족 형상으로 가정한 방법을 3~4쪽에, 3D 시뮬레이터 화면 구성·기능을 16~17쪽에 정리했습니다.
 
 ## 4. 본딩 시퀀스 (펌웨어 상태머신)
 
