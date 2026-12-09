@@ -319,7 +319,7 @@ RD.forEach(r=>$('r_'+r[0]).addEventListener('input',e=>{R[r[0]]=+e.target.value;
 const PRE={ag:{stage:150,tool:400,force:50,dwell:16,disp:.8},ep:{stage:120,tool:150,force:20,dwell:8,disp:1.2}};
 document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{if(!idle())return;Object.assign(R,PRE[b.dataset.p]);R.cool=Math.min(150,R.stage);showR();saveR();logE('레시피 프리셋: '+b.textContent)}));
 // ---------- step cards / gauges / interlocks ----------
-const STEPS=[['PREHEAT','예열','기판·툴 150 °C'],['DISPENSE','도포','시린지 토출'],['ALIGN','XYθ 정렬','비전 ±1 µm'],['PICKUP','진공 흡착','다이 픽업'],['APPROACH','Z 접근','0.2 mm/s'],['PRESS','가압','1 s 램프'],['DWELL','유지·가열','툴 펄스 가열'],['RELEASE','이형','하중 해제'],['COOL','냉각','에어·후퇴']];
+const STEPS=[['PREHEAT','예열','기판·툴 150 °C'],['DISPENSE','도포','시린지 토출'],['ALIGN','XYθ 정렬','비전 ±1 µm'],['PICKUP','진공 흡착','다이 픽업'],['APPROACH','Z 접근','0.2 mm/s'],['PRESS','가압','1 s 램프'],['DWELL','유지·가열','툴 펄스 가열'],['RELEASE','해제','하중 풀기'],['COOL','냉각','에어·후퇴']];
 $('steps').innerHTML=STEPS.map(s=>`<div class="st" id="c_${s[0]}"><b>${s[1]}</b><small id="cs_${s[0]}">${s[2]}</small><div class="pb"><i id="cp_${s[0]}"></i></div></div>`).join('');
 $('ilk').innerHTML=FN.map(f=>`<span id="i_${f[0]}">${f[1]}</span>`).join('');
 const GG=[['gTt','툴 온도','heat'],['gTs','기판 히터','heat'],['gF','본딩 하중','co'],['gZ','Z 높이','co'],['gV','진공','co'],['gTb','정밀 스테이지','ok'],['gWs','기판 히터 출력','heat'],['gWt','툴 히터 출력','heat']];
