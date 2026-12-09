@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 python3 sim/thermal.py > /dev/null && echo "[OK] thermal"
 python3 sim/force.py   > /dev/null && echo "[OK] force"
 python3 sim/vision.py  > /dev/null && echo "[OK] vision"
+python3 sim/fea3d.py   > /dev/null && echo "[OK] fea3d (약 5분)"
 mkdir -p firmware/build data/sil
 g++ -std=c++17 -O2 -Wall -Wextra -Ifirmware/core firmware/core/bonder_core.cpp firmware/test/sim_host.cpp -o firmware/build/sim_host
 fail=0

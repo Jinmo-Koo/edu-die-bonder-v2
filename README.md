@@ -18,6 +18,8 @@
 | 하중 오차 (30회 RMS) | **2.14 N**, 피크 66 N | **0.09 N**, 피크 50.3 N, ±1 N 유지율 100 % | 〃 |
 | 비전 광학 | 25 mm 렌즈, 10.5 µm/px | 2× 텔레센트릭 + 동축조명, 1.73 µm/px | `sim/vision.py` |
 | ±1 µm 정렬 달성률 (30회) | 77 % (최대 1.56 µm) | **100 %** (최대 0.57 µm, 3σ 0.71 µm) | 〃 |
+| 3D FEA (블록 400 °C) | 한쪽 클램프: 중심 이동 122 µm | 3점 V홈: **0.9 µm**, 열응력 17 MPa (항복의 1/7) | `sim/fea3d.py` |
+| 3D FEA (프레임) | - | 1차 고유진동수 59~112 Hz (환경 12 Hz의 4.9배 이상), 50 N 반력 변형 ≤ 10.5 µm | 〃 |
 | 제어/전장 | 결선·제어 루프 미구현 | ESP32-S3 10 ms 고정주기, 상태머신 12단계, 인터락 10종 | `firmware/` |
 | 에러 처리 | 없음 | SIL 고장 주입 **7/7 PASS** (단선·과부하·진공상실·E-stop·도어·히터고장) | `firmware/test/` |
 | 풋프린트 | 400×400×500 mm 프레임 | 동일 프레임 + 측면 제어함 150 mm → 550×400 mm (≤600 mm) | CAD |
@@ -31,7 +33,8 @@ edu-die-bonder-v2/
 ├── sim/                 # 공학 해석 (Python)
 │   ├── thermal.py       #  집중용량 열모델 + PID + 2D 유한차분 단면 해석 + 열팽창
 │   ├── force.py         #  Z축/스프링/로드셀 하중 제어 (수동 vs 폐루프, 30회 몬테카를로)
-│   └── vision.py        #  피듀셜 NCC 검출 · 서브픽셀 · 아핀 캘리브레이션 · 폐루프 정렬
+│   ├── vision.py        #  피듀셜 NCC 검출 · 서브픽셀 · 아핀 캘리브레이션 · 폐루프 정렬
+│   └── fea3d.py         #  3D FEA: 가열 블록 열-구조 연성(육면체 요소) + 4040 프레임 보 해석(진동·강성)
 ├── firmware/
 │   ├── core/            #  하드웨어 독립 제어 코어 (C++): 상태머신 · PID · 인터락
 │   ├── edu_die_bonder/  #  ESP32-S3 Arduino 스케치 (센서/액추에이터 I/O, 시리얼 프로토콜)
@@ -57,8 +60,8 @@ edu-die-bonder-v2/
 ## 3. 실행 방법
 
 ```bash
-pip install numpy scipy matplotlib opencv-python-headless
-./tools/run_all.sh                 # 열/하중/비전 해석 + 펌웨어 빌드 + SIL 7종 시험
+pip install numpy scipy matplotlib opencv-python-headless scikit-fem
+./tools/run_all.sh                 # 열/하중/비전 해석 + 3D FEA + 펌웨어 빌드 + SIL 7종 시험
 python media/make_video.py         # 시연 영상(자막) 생성 -> media/*.mp4
 python media/add_narration.py      # (인터넷 연결 PC) 한국어 음성 나레이션 합성 후 영상에 삽입
 ```

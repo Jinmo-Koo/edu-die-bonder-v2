@@ -1,5 +1,6 @@
 // build_deck.js — 기말 발표 PPT 생성 (pptxgenjs)
 // 실행: node tools/build_deck.js  → docs/report/교육용다이본더_v2_기말발표_20251016_구진모.pptx
+const fs = require("fs");
 const path = require("path");
 const pptxgen = require("pptxgenjs");
 const SKILL = process.env.PPTX_SKILL || "";
@@ -91,7 +92,7 @@ pres.addSection({ title: "개요" });
   ], { placeholder: "body" });
   card(s, 8.55, 0.9, 4.2, 4.2, C.background1);
   img(s, FIG("v1_cad_title.png"), 8.65, 1.0, 4.0, 4.0);
-  txt(s, "중간 과제의 MISUMI 실물 부품 CAD 조립을 출발점으로,\n가열·하중·비전·제어·안전을 다시 설계했습니다.", { x: 8.55, y: 5.35, w: 4.2, h: 0.9, fontSize: 13, color: C.background2 });
+  txt(s, "중간 과제의 MISUMI 실물 부품 CAD 조립을 \n출발점으로,\n가열·하중·비전·제어·안전을 다시 설계했습니다.", { x: 8.55, y: 5.35, w: 4.2, h: 0.9, fontSize: 13, color: C.background2 });
   s.addNotes("중간 과제에서 만든 MISUMI 실물 부품 기반 수동 다이본더를 기말에서 어떻게 고도화했는지 발표합니다.");
 }
 
@@ -100,7 +101,7 @@ pres.addSection({ title: "개요" });
   const s = content("개요", "기말 과제는 네 가지 산출물로 구성했습니다");
   const items = [
     ["장비 고도화", "v1의 한계 6가지를 열·하중·비전·제어·안전 측면에서 재설계", "가열 82\u00a0s · 하중 RMS 0.09\u00a0N · 정렬 100\u00a0% ≤1\u00a0µm"],
-    ["기술 보고서", "설계 철학, 아키텍처, 트러블슈팅 9건과 개선 결과를 15쪽으로 정리", "docx/pdf + README + TROUBLESHOOTING.md"],
+    ["기술 보고서", "설계 철학, 아키텍처, 트러블슈팅 9건과 개선 결과·3D FEA를 17쪽으로 정리", "docx/pdf + README + TROUBLESHOOTING.md"],
     ["최종 시연", "디지털 트윈 시뮬레이션 영상(3분, 음성 설명)과 3D 조작 시뮬레이터", "SIL 7개 시나리오 모두 PASS"],
     ["GitHub 관리", "브랜치·커밋으로 이력 관리, 트러블슈팅을 Issue 템플릿으로 등록", "README · Issues · 커밋 로그"],
   ];
@@ -272,6 +273,25 @@ resultSlide("비전: 텔레센트릭 렌즈 + 서브픽셀 정합으로 30회 �
   [["10.5 → 1.7", "물체면 분해능 (µm/px)"], ["76.7 → 100 %", "정렬 ≤ 1 µm 달성률 (30회)"], ["0.57 µm", "최대 정렬 오차 (v2)"], ["0.5 px → 0", "원점 계통 오차 버그 수정"]],
   "NCC 템플릿 정합과 포물선 서브픽셀 보간, 9점 아핀 캘리브레이션을 사용합니다. 개발 중 영상 중심을 따로 빼던 버그로 0.5 px 바이어스가 생겼고, 아핀 절편을 티칭 원점으로 쓰도록 고쳤습니다.");
 
+// =============== 3D FEA ===============
+const FEA = JSON.parse(fs.readFileSync(path.join(ROOT, "data/fea_results.json"), "utf8"));
+{
+  const k = FEA.block_mech.kinematic, c = FEA.block_mech.clamp, b = FEA.block;
+  resultSlide(`3D FEA 가열 블록: 3점 V홈 지지로 400 °C에서도 중심 이동 ${k.center_drift_xy_um.toFixed(1)} µm`, "fea_block.png", 2400, 736,
+    [[`${b.P_hold_W.toFixed(0)} W`, "400 °C 유지 전력 (집중용량 모델 29 W)"],
+     [`${b.dT_die_C.toFixed(2)} °C`, "다이 영역 상면 ΔT (2D 해석 1.0 °C)"],
+     [`${c.center_drift_xy_um.toFixed(0)} → ${k.center_drift_xy_um.toFixed(1)} µm`, "중심 XY 이동 (한쪽 클램프 → 3점 V홈)"],
+     [`${k.vm_p99_MPa.toFixed(0)} MPa`, `열응력 99 % (400 °C 항복 125 MPa의 1/${Math.floor(k.safety_vs_yield)})`]],
+    `MISUMI 카탈로그 치수와 v2 설계 치수로 SUS304 40×40×10 mm 블록을 8절점 육면체 요소 ${b.mesh_elements}개로 나누고, 정상상태 열전도와 열팽창을 3D로 풀었습니다. 다이 영역을 400 °C로 유지하는 데 ${b.P_hold_W.toFixed(0)} W가 필요해 집중용량 모델 29 W와 10 % 안에서 일치했습니다. 열응력은 항복의 1/7 수준이라 문제가 되지 않고, 핵심은 지지 방식입니다. 한쪽을 클램프하면 블록 중심이 ${c.center_drift_xy_um.toFixed(0)} µm 이동하지만, 3점 V홈 키네마틱 마운트는 ${k.center_drift_xy_um.toFixed(1)} µm로 ±1 µm 정렬 목표 안에 듭니다. 상면은 높이 방향으로 ${k.center_dz_um.toFixed(0)} µm 올라오지만 Z축이 하중 0.5 N 접촉 검출로 찾아가므로 영향이 없습니다.`);
+  const fr = FEA.frame_rigid, fs_ = FEA.frame_semi;
+  resultSlide(`3D FEA 프레임: 1차 고유진동수 ${fs_.freq_Hz[0].toFixed(0)} Hz 이상, 50 N 반력 변형 ${fs_.dz_um_50N.toFixed(1)} µm 이하`, "fea_frame.png", 2400, 768,
+    [[`${fs_.freq_Hz[0].toFixed(0)}~${fr.freq_Hz[0].toFixed(0)} Hz`, "1차 고유진동수 (반강결합~강결합)"],
+     [`${(fs_.freq_Hz[0] / 12).toFixed(1)}배`, "12 Hz 환경 진동 대비 최소 여유"],
+     [`${(fs_.k_frame_N_per_mm / 1000).toFixed(1)} N/µm`, "본딩 하중 경로 프레임 강성"],
+     [`${FEA.k_eff_v2_old_N_per_mm.toFixed(2)} → ${FEA.k_eff_v2_with_frame_N_per_mm.toFixed(2)}`, "k_eff (N/mm), 프레임 포함해도 0.2 % 변화"]],
+    "MISUMI 4040 프로파일로 만든 400×400×500 mm 프레임을 3D 보 요소로 해석했습니다. 단면 성질은 카탈로그 근사값을 썼고, 브래킷 결합이 완전 강체인 경우와 결합부 강성을 5 %로 낮춘 경우를 함께 계산했습니다. 1차 고유진동수가 59~112 Hz로, 하중 해석에서 가정한 12 Hz 환경 진동보다 충분히 높아 공진 위험이 없습니다. 50 N 본딩 반력에 상부 지지보는 10 µm 이하로만 올라가고, 프레임을 하중 경로에 넣어도 유효 강성 변화가 0.2 %라 하중 제어 결과는 그대로입니다.");
+}
+
 // =============== 11. 제어·안전 ===============
 {
   const s = content("고도화 결과", "제어·안전: 고장을 넣어도 히터는 즉시 0 W, FAULT는 래치됩니다");
@@ -332,25 +352,8 @@ resultSlide("비전: 텔레센트릭 렌즈 + 서브픽셀 정합으로 30회 �
   s.addNotes("모든 수치는 해석·시뮬레이션 결과이며 실측 검증은 향후 과제입니다.");
 }
 
-// =============== 14. 시연 ===============
+// =============== 14. 시연 (사용자 요청으로 시연 슬라이드는 제외) ===============
 pres.addSection({ title: "시연" });
-const LINK = () => SIM_URL ? [{ text: "접속: " + SIM_URL, options: { hyperlink: { url: SIM_URL }, color: C.accent1, bold: true } }] : [{ text: "web/index.html (브라우저로 열기)", options: { color: C.accent1, bold: true } }];
-{
-  const s = content("시연", "시연: 음성 설명 영상과 직접 조작하는 3D 시뮬레이터");
-  card(s, 0.6, 1.4, 5.9, 5.35);
-  fit(FIG("digital_twin_dwell.png"), 1280, 720, 0.75, 1.55, 5.6, 3.15, s);
-  txt(s, "디지털 트윈 영상 (3분, 나레이션)", { x: 0.85, y: 4.85, w: 5.4, h: 0.4, fontSize: 15, bold: true });
-  txt(s, "열·하중·비전 해석과 펌웨어 시퀀스를 한 화면에서 재생하고, 고장 주입 장면까지 보여 줍니다.\nmedia/edu_die_bonder_v2_simulation.mp4", { x: 0.85, y: 5.3, w: 5.4, h: 1.3, fontSize: 12, color: C.text2 });
-  card(s, 6.8, 1.4, 5.9, 5.35, C.text1);
-  fit(FIG("sim/sim_dwell_3d.png"), 1780, 1542, 7.05, 1.55, 2.75, 2.4, s);
-  txt(s, "3D 조작 시뮬레이터", { x: 9.95, y: 1.6, w: 2.55, h: 0.8, fontSize: 18, bold: true, color: C.background1 });
-  txt(s, "브라우저에서 장비를 직접 운전하는 디지털 트윈. 가압 중 툴이 400 °C로 달아오르고 스프링이 눌립니다.", { x: 9.95, y: 2.45, w: 2.55, h: 1.5, fontSize: 12, color: C.background2 });
-  const feats = ["펌웨어와 같은 상태머신·PID·인터락을 10 ms 주기로 실행", "자동 공정 + 수동 조그(X·Y·θ·Z, 진공·예열·토출)", "카메라 화면으로 XYθ 정렬, 고장 주입·인터락 시험", "설치 없이 HTML 파일 하나로 실행 (인터넷 불필요)"];
-  s.addText(feats.map((f, i) => ({ text: f, options: { bullet: true, breakLine: i < feats.length - 1 } })),
-    { x: 7.05, y: 4.15, w: 5.45, h: 1.75, fontSize: 13, color: C.background1, paraSpaceAfter: 5, margin: 0, valign: "top", isTextBox: true, objectName: nm("t") });
-  txt(s, LINK(), { x: 7.05, y: 6.05, w: 5.45, h: 0.55, fontSize: 12 });
-  s.addNotes("시연은 두 가지입니다. 하나는 나레이션이 들어간 3분짜리 디지털 트윈 영상이고, 다른 하나는 청중이 직접 조작할 수 있는 3D 시뮬레이터입니다.");
-}
 
 // =============== 15. 3D 시뮬레이터 화면 구성 ===============
 {
@@ -411,7 +414,7 @@ const LINK = () => SIM_URL ? [{ text: "접속: " + SIM_URL, options: { hyperlink
   s.addText("모든 성과는 해석·시뮬레이션 기반이며, 실물 제작 후 실측으로 확인해야 합니다.", { placeholder: "body" });
   const nx = [
     ["실측 검증", "열화상·로드셀 교정으로 모델 파라미터 보정"],
-    ["3D FEA", "블록 열응력·휨과 프레임 진동 해석"],
+    ["STEP 기반 FEA 검증", "Fusion 360 Simulation에서 실물 STEP으로 재해석"],
     ["드리프트 보상", "온도별 피듀셜 위치 측정 → 보상 테이블"],
     ["교육 콘텐츠", "온라인 시뮬레이터로 실습 과제 구성"],
   ];
