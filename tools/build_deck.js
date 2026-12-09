@@ -43,7 +43,7 @@ pres.defineSlideMaster({
   background: { color: C.background1 },
   margin: [0.5, 0.6, 0.6, 0.6],
   objects: [
-    { placeholder: { options: { name: "title", type: "title", x: 0.6, y: 0.35, w: 12.1, h: 0.85, fontSize: 28, bold: true, color: C.text1, valign: "middle", align: "left", margin: 0 }, text: "" } },
+    { placeholder: { options: { name: "title", type: "title", x: 0.6, y: 0.35, w: 12.1, h: 0.85, fontSize: 24, bold: true, color: C.text1, valign: "middle", align: "left", margin: 0 }, text: "" } },
     { text: { text: "교육용 수동 다이본더 v2 · 20251016 구진모", options: { x: 0.6, y: 7.0, w: 6, h: 0.3, fontSize: 10, color: C.accent6, margin: 0 } } },
   ],
   slideNumber: { x: 12.2, y: 7.0, w: 0.5, h: 0.3, fontSize: 10, color: C.accent6, align: "right" },
@@ -185,7 +185,7 @@ pres.addSection({ title: "중간 과제 회고" });
 
 // =============== 5. v1 한계 ===============
 {
-  const s = content("중간 과제 회고", "중간 설계는 만들 수 있었지만, 그대로는 공정 조건을 지키지 못했습니다");
+  const s = content("중간 과제 회고", "중간 설계를 정량 검증해 보니 여섯 가지 개선 과제가 드러났습니다");
   card(s, 0.6, 1.45, 4.3, 5.3, C.background2);
   fit(FIG("v1_cad_assembly.png"), 725, 620, 0.75, 1.7, 4.0, 3.45, s);
   txt(s, "v1 최종 어셈블리 (중간 과제)", { x: 0.8, y: 5.4, w: 3.9, h: 0.4, fontSize: 12, color: C.text2, align: "center" });
@@ -198,12 +198,13 @@ pres.addSection({ title: "중간 과제 회고" });
     ["안전", "단선·과부하·진공 상실 대응 없음"],
   ];
   lim.forEach((l, i) => {
-    const y = 1.5 + i * 0.86;
+    const y = 1.45 + i * 0.8;
     s.addShape(pres.shapes.OVAL, { x: 5.25, y: y + 0.08, w: 0.32, h: 0.32, fill: { color: C.accent3 }, line: { color: C.accent3 }, objectName: nm("dot") });
     txt(s, l[0], { x: 5.75, y, w: 1.4, h: 0.5, fontSize: 16, bold: true, valign: "middle" });
     txt(s, l[1], { x: 7.2, y, w: 5.5, h: 0.5, fontSize: 14, color: C.text2, valign: "middle" });
   });
-  s.addNotes("중간 설계를 해석해 보니 여섯 가지 한계가 있었습니다. 이 여섯 가지가 기말 고도화의 출발점입니다.");
+  txt(s, "가열 시간(약 44분)과 고손실 시 미도달은 중간 발표에서 이미 제시한 값이고, 나머지는 기말에 같은 v1 설계를 해석해 얻은 값입니다. 로드맵상 중간(5~8주차)은 기구 설계, KPI 최종 검증은 13~16주차 단계입니다.", { x: 5.25, y: 6.2, w: 7.45, h: 0.65, fontSize: 11, color: C.text2 });
+  s.addNotes("중간 단계는 실물 부품으로 제작 가능한 기구를 완성하는 것이 목표였고, 기말에서 그 설계를 정량 해석하자 여섯 가지 개선 과제가 드러났습니다. 이것이 기말 고도화의 출발점입니다.");
 }
 
 // =============== 6. 설계 철학 ===============
@@ -231,7 +232,7 @@ pres.addSection({ title: "설계" });
 
 // =============== 7. 아키텍처 ===============
 {
-  const s = content("설계", "센싱 → 10 ms 제어 코어 → 액추에이터, PC는 비전과 HMI를 맡습니다");
+  const s = content("설계", "센싱 → 10 ms 제어 코어 → 액추에이터, PC는 비전·HMI 담당");
   fit(FIG("system_architecture.png"), 1280, 720, 0.6, 1.4, 8.6, 5.4, s);
   const pts = [
     ["ESP32-S3", "10 ms 주기 상태머신·PID·인터락"],
@@ -267,7 +268,7 @@ resultSlide("가열: 소형 블록 + 300 W + 안티와인드업 PID로 82 s 만�
 resultSlide("하중: 컴플라이언스 스프링 + 힘 PI 제어로 ±0.09 N 유지", "force_control.png", 1920, 688,
   [["2.14 → 0.09 N", "하중 RMS 오차 (30회 평균)"], ["66 → 50.3 N", "초기 피크 하중"], ["36 → 100 %", "±1 N 유지율"], ["3 mN/step", "힘 분해능 (k_eff 9.52 N/mm)"]],
   "200 N/mm로 직결된 v1에서는 2 µm 조작이 0.4 N이 되어 미세 조정이 어려웠습니다. 10 N/mm 스프링을 직렬로 넣어 힘 분해능을 3 mN/step으로 높이고, 10 ms 힘 PI 제어로 툴 열팽창 97 µm 외란도 0.21 N 이내로 억제했습니다.");
-resultSlide("비전: 2× 텔레센트릭 렌즈와 서브픽셀 정합으로 30회 모두 1 µm 이내", "vision_repeatability.png", 2080, 672,
+resultSlide("비전: 텔레센트릭 렌즈 + 서브픽셀 정합으로 30회 모두 1 µm 이내", "vision_repeatability.png", 2080, 672,
   [["10.5 → 1.7", "물체면 분해능 (µm/px)"], ["76.7 → 100 %", "정렬 ≤ 1 µm 달성률 (30회)"], ["0.57 µm", "최대 정렬 오차 (v2)"], ["0.5 px → 0", "원점 계통 오차 버그 수정"]],
   "NCC 템플릿 정합과 포물선 서브픽셀 보간, 9점 아핀 캘리브레이션을 사용합니다. 개발 중 영상 중심을 따로 빼던 버그로 0.5 px 바이어스가 생겼고, 아핀 절편을 티칭 원점으로 쓰도록 고쳤습니다.");
 
@@ -334,7 +335,7 @@ resultSlide("비전: 2× 텔레센트릭 렌즈와 서브픽셀 정합으로 30�
 // =============== 14. 시연 ===============
 pres.addSection({ title: "시연" });
 {
-  const s = content("시연", "시연: 음성 설명 시뮬레이션 영상과 직접 조작하는 온라인 시뮬레이터");
+  const s = content("시연", "시연: 음성 설명 영상과 직접 조작하는 온라인 시뮬레이터");
   card(s, 0.6, 1.4, 5.9, 5.35);
   fit(FIG("digital_twin_dwell.png"), 1280, 720, 0.75, 1.55, 5.6, 3.15, s);
   txt(s, "디지털 트윈 영상 (3분, 나레이션)", { x: 0.85, y: 4.85, w: 5.4, h: 0.4, fontSize: 15, bold: true });
