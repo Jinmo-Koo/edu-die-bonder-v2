@@ -1,0 +1,24 @@
+{
+  "k_eff_v2_N_per_mm": 9.524,
+  "force_resolution_v2_mN_per_step": 2.976,
+  "force_resolution_v1_N_per_2um": 0.4,
+  "v1_peak_N": 66.399,
+  "v2_peak_N": 50.316,
+  "v2_contact_time_s": 2.36,
+  "v1_dwell": {
+    "rms_err_N": 2.027,
+    "max_abs_err_N": 5.723,
+    "within_tol_pct": 35.579
+  },
+  "v2_dwell": {
+    "rms_err_N": 0.086,
+    "max_abs_err_N": 0.211,
+    "within_tol_pct": 100.0
+  },
+  "v2_settle_after_ramp_s": 0.0,
+  "v2_max_dev_during_heating_N": 0.211,
+  "v1_max_dev_during_heating_N": 5.723,
+  "v1_rms_err_30runs_mean_N": 2.143,
+  "v2_rms_err_30runs_mean_N": 0.086,
+  "v2_rms_err_30runs_max_N": 0.088
+}

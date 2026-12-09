@@ -1,0 +1,42 @@
+{
+  "v1": {
+    "um_per_px": 10.455,
+    "cal_rms_um": 0.644,
+    "meas_bias_um": [
+      -0.025,
+      0.222
+    ],
+    "meas_3sigma_um": [
+      1.98,
+      2.019
+    ],
+    "align_final_mean_um": 0.766,
+    "align_final_max_um": 1.56,
+    "align_3sigma_xy_um": [
+      1.808,
+      1.901
+    ],
+    "align_within_1um_pct": 76.7,
+    "mean_iterations": 5.57
+  },
+  "v2": {
+    "um_per_px": 1.725,
+    "cal_rms_um": 0.27,
+    "meas_bias_um": [
+      0.072,
+      0.121
+    ],
+    "meas_3sigma_um": [
+      0.219,
+      0.206
+    ],
+    "align_final_mean_um": 0.295,
+    "align_final_max_um": 0.567,
+    "align_3sigma_xy_um": [
+      0.591,
+      0.712
+    ],
+    "align_within_1um_pct": 100.0,
+    "mean_iterations": 3.6
+  }
+}
