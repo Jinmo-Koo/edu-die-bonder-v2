@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>다이본더 v2 조작 시뮬레이터</title>
+<meta name="claude:search" content="교육용 수동 다이본더 v2를 브라우저에서 직접 조작해 보는 온라인 시뮬레이터. 레시피를 정하고 START를 누르면 예열, 디스펜싱, 비전 정렬, 픽업, 가압, 펄스 가열, 냉각 시퀀스가 펌웨어와 같은 제어 로직으로 진행되며, XYθ 조그로 직접 정렬하고 E-STOP, 도어, 열전대 단선 같은 고장을 주입해 인터락을 시험할 수 있다. 측면 장비 도면, 카메라 정렬 화면, 온도·하중 실시간 그래프가 있는 장비 HMI 형태.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an operator HMI for a teaching machine, exact and calm
+   IDEA the touch panel bolted to the bonder: process route, live machine, camera, trends
+   PICTURE side-view drawing of the bonder that moves, heats and presses as the sequence runs
+   COLOUR white / night #0a0d18, cobalt #1240e0 strip, heat orange-red for temperature, red only for faults
+   TYPE Space Grotesk numbers + Noto Sans KR / Inter text
+   LAYOUT strip; machine (wide) beside controls+camera; trends, recipe, faults in a grid below; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0d1220,#e8ecf6);--mute:light-dark(#5a6275,#98a2b8);--pale:light-dark(#eef2ff,#141a2e);--line:light-dark(#d3daf0,#283153);--co:#1240e0;--co2:light-dark(#1240e0,#6f8dff);--heat:#e4572e;--ok:#0f9d58;--bad:#d7263d;--warn:#e8a317}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",Inter,system-ui,sans-serif;overflow-x:clip}
+.num,.big{font-family:"Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--co);color:#fff;padding:12px max(3vw,16px);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+header h1{font:600 clamp(20px,2.4vw,28px)/1.1 "Space Grotesk","Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0;flex:1 1 300px}
+header h1 small{display:block;font:400 13px/1.4 "Noto Sans KR",sans-serif;opacity:.85;letter-spacing:0;margin-top:3px}
+.badge{font:600 18px "Space Grotesk",sans-serif;padding:6px 14px;border-radius:8px;background:#fff;color:var(--co);white-space:nowrap}
+.badge.fault{background:var(--bad);color:#fff}.badge.done{background:var(--ok);color:#fff}
+.hd-r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hd-r label{font-size:13px}
+select,button,input[type=number]{font:inherit;font-size:15px}
+select{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 8px}
+header select{border-color:#fff6;background:#fff;color:#0d1220}
+main{padding:14px max(3vw,16px) 28px;display:grid;gap:14px;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);max-width:1500px;margin:0 auto}
+.panel{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.panel h2{font:600 16px/1.3 "Noto Sans KR",sans-serif;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.panel h2 span{font-weight:400;font-size:13px;color:var(--mute)}
+.route{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.route i{font:600 12px "Space Grotesk",sans-serif;font-style:normal;padding:4px 7px;border-radius:6px;background:var(--pale);color:var(--mute)}
+.route i.on{background:var(--co);color:#fff}.route i.past{color:var(--co2)}.route i.f.on{background:var(--bad)}
+.mach{position:relative;aspect-ratio:640/430;width:100%}
+.mach svg{position:absolute;inset:0;width:100%;height:100%}
+.mach text{font:15px "Noto Sans KR",sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.read{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.read div{background:var(--pale);border-radius:8px;padding:6px 10px}
+.read b{display:block;font:600 22px/1.1 "Space Grotesk",sans-serif;white-space:nowrap}
+.read small{color:var(--mute);font-size:13px}
+.side{display:grid;gap:14px;align-content:start}
+.ops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.btn{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--pale);color:var(--ink);font-weight:600;cursor:pointer}
+.btn:hover{border-color:var(--co2)}.btn:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--co2);outline-offset:2px}
+.btn:active{transform:translateY(1px)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.go{background:var(--co);color:#fff;border-color:var(--co)}
+.btn.stop{background:var(--bad);color:#fff;border-color:var(--bad);border-radius:50%;aspect-ratio:1;min-height:0;width:84px;justify-self:center;font-size:13px;box-shadow:0 0 0 5px light-dark(#ffd84a,#a88a00)}
+.btn.stop.on{box-shadow:0 0 0 5px var(--bad);background:#7a1020}
+.tog{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px;cursor:pointer}
+.tog input{width:20px;height:20px;accent-color:var(--co)}
+.cam{position:relative;width:100%;aspect-ratio:2/1;border-radius:8px;overflow:hidden;background:#0c1016}
+.cam canvas{position:absolute;inset:0;width:100%;height:100%}
+.jog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.jog .btn{min-height:44px}
+.meas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px;text-align:center}
+.meas b{display:block;font:600 19px "Space Grotesk",sans-serif}
+.meas small{color:var(--mute);font-size:13px}
+.ok{color:var(--ok)}.ng{color:var(--bad)}
+.wide{grid-column:1/-1;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+.fig{position:relative;height:210px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:12px Inter,"Noto Sans KR",sans-serif;fill:var(--mute)}
+.rcp label{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.6em;gap:8px;align-items:center;min-height:40px;font-size:14px}
+.rcp output{font:600 15px "Space Grotesk",sans-serif;text-align:right;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--co);height:28px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.row .btn{flex:1 1 140px;min-height:42px;font-size:14px}
+.ilk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;font-size:14px}
+.ilk span{display:flex;gap:8px;align-items:center}
+.ilk span::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--pale);border:1px solid var(--line);flex:none}
+.ilk span.on::before{background:var(--bad);border-color:var(--bad);box-shadow:0 0 6px var(--bad)}
+.log{height:170px;overflow:auto;font-size:13px;margin:0;padding:0;list-style:none}
+.log li{padding:2px 0;border-bottom:1px solid var(--line)}.log li b{font-family:"Space Grotesk",sans-serif;color:var(--mute);margin-right:8px;font-weight:500}
+.log li.e{color:var(--bad)}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.hint{font-size:14px;margin:6px 0 0;padding:6px 10px;border-radius:8px;background:var(--pale)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.read{grid-template-columns:repeat(2,minmax(0,1fr))}.ilk{grid-template-columns:minmax(0,1fr)}.rcp label{grid-template-columns:6.5em minmax(0,1fr) 4.2em}}
+@media(prefers-reduced-motion:reduce){.btn:active{transform:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>교육용 다이본더 v2 · 온라인 조작 시뮬레이터<small>펌웨어 제어 코어(상태머신·PID·인터락)와 같은 로직을 브라우저에서 10 ms 주기로 실행합니다</small></h1>
+  <div class="hd-r">
+    <span class="badge" id="badge">IDLE</span>
+    <span class="num" id="clock" style="font-size:18px;white-space:nowrap">t = 0.0 s</span>
+    <label for="speed">배속</label>
+    <select id="speed"><option>1</option><option>2</option><option selected>5</option><option>10</option><option>20</option></select>
+    <button class="btn" id="pause" style="min-height:40px;padding:0 14px;background:#fff;color:#0d1220">일시정지</button>
+  </div>
+</header>
+<main>
+  <section class="panel">
+    <h2>장비 측면도 <span>Z는 접촉면 기준, + 하강</span></h2>
+    <div class="route" id="route"></div>
+    <div class="mach"><svg id="mach" viewBox="0 0 640 430" aria-label="다이본더 측면도"></svg></div>
+    <div class="read" id="read"></div>
+    <p class="hint" id="hint">레시피를 확인하고 START를 누르세요. ALIGN 단계에서 오른쪽 카메라 화면을 보며 직접 정렬합니다.</p>
+  </section>
+  <div class="side">
+    <section class="panel">
+      <h2>운전 <span>호스트 → 펌웨어 명령</span></h2>
+      <div class="ops">
+        <button class="btn go" id="start">START</button>
+        <button class="btn" id="abort">ABORT</button>
+        <button class="btn" id="reset">RESET</button>
+      </div>
+      <div class="ops" style="margin-top:10px;align-items:center">
+        <button class="btn stop" id="estop" aria-pressed="false">E-STOP</button>
+        <label class="tog"><input type="checkbox" id="door">도어 열림</label>
+        <label class="tog"><input type="checkbox" id="host">호스트 통신 끊김</label>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>비전 정렬 <span>2× 텔레센트릭 · 1.725 µm/px</span></h2>
+      <div class="cam"><canvas id="cam"></canvas></div>
+      <div class="meas"><div><small>ΔX</small><b id="mx">–</b></div><div><small>ΔY</small><b id="my">–</b></div><div><small>Δθ</small><b id="mt">–</b></div></div>
+      <div class="jog">
+        <button class="btn" data-j="t-">θ ⟲</button><button class="btn" data-j="y-">Y ▲</button><button class="btn" data-j="t+">θ ⟳</button>
+        <button class="btn" data-j="x-">◀ X</button><button class="btn go" id="auto">자동 정렬</button><button class="btn" data-j="x+">X ▶</button>
+        <select id="step" aria-label="조그 스텝"><option value="10">스텝 10 µm</option><option value="1" selected>스텝 1 µm</option><option value="0.2">스텝 0.2 µm</option></select>
+        <button class="btn" data-j="y+">Y ▼</button>
+        <select id="zoom" aria-label="화면 배율"><option value="120" selected>시야 120 µm</option><option value="40">시야 40 µm</option><option value="12">시야 12 µm</option></select>
+      </div>
+      <p class="note">θ 스텝은 10 / 1 / 0.2 µm에 맞춰 0.05 / 0.01 / 0.002°. 판정: |ΔX|,|ΔY| &lt; 1 µm, |Δθ| &lt; 0.01°가 0.3 s 유지되면 ALIGN_OK 송신. 키보드 화살표와 [ ]로도 조그합니다. 가까워지면 시야를 좁혀 보세요.</p>
+    </section>
+  </div>
+  <div class="wide">
+    <section class="panel"><h2>온도 <span><b style="color:var(--heat)">━</b> 툴 <b style="color:var(--heat)">┅</b> 설정 <b style="color:var(--co2)">━</b> 기판 <b style="color:var(--ok)">━</b> 정밀 스테이지</span></h2><div class="fig"><svg id="chT"></svg></div></section>
+    <section class="panel"><h2>본딩 하중 <span><b style="color:var(--co2)">━</b> 측정 <b style="color:var(--mute)">┅</b> 설정 <b style="color:var(--bad)">┅</b> 상한 60 N</span></h2><div class="fig"><svg id="chF"></svg></div></section>
+    <section class="panel rcp">
+      <h2>레시피 <span>IDLE / DONE에서만 변경</span></h2>
+      <div id="rcp"></div>
+      <div class="row"><button class="btn" data-p="ag">Ag 소결 400 °C (기본)</button><button class="btn" data-p="ep">에폭시 150 °C</button></div>
+    </section>
+    <section class="panel">
+      <h2>고장 주입 <span>인터락 시험</span></h2>
+      <label class="tog"><input type="checkbox" id="fTc">툴 열전대 단선 (1372 °C 포화값)</label>
+      <label class="tog"><input type="checkbox" id="fOl">가압 중 이물 간섭 (+15 N)</label>
+      <label class="tog"><input type="checkbox" id="fVac">진공 누설 (다이 낙하)</label>
+      <label class="tog"><input type="checkbox" id="fHt">하부 히터/SSR 고장</label>
+      <h2 style="margin-top:10px">설계 비교 <span>끄면 v1 방식으로 되돌림</span></h2>
+      <label class="tog"><input type="checkbox" id="oAw" checked>PID 안티와인드업</label>
+      <label class="tog"><input type="checkbox" id="oFf" checked>툴 승온 피드포워드</label>
+      <label class="tog"><input type="checkbox" id="oSp" checked>컴플라이언스 스프링 (끄면 200 N/mm 직결: 리플·열팽창 외란 21배)</label>
+    </section>
+    <section class="panel"><h2>인터락 10종 <span>빨간불 = 래치된 원인</span></h2><div class="ilk" id="ilk"></div></section>
+    <section class="panel"><h2>이벤트 로그</h2><ul class="log" id="log"></ul></section>
+  </div>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const S=['IDLE','PREHEAT','DISPENSE','ALIGN','PICKUP','APPROACH','PRESS','DWELL','RELEASE','COOL','DONE','FAULT'];
+const FN=[['ESTOP','비상정지'],['DOOR','도어 열림'],['TC_OPEN','열전대 단선'],['OVER_TEMP','과온 430 °C'],['OVERLOAD','과부하 60 N'],['VACUUM_LOST','진공 상실'],['HEAT_TIMEOUT','승온 시간 초과'],['CONTACT_TIMEOUT','접촉 미검출'],['WATCHDOG','통신 워치독'],['STAGE_HOT','정밀 스테이지 45 °C']];
+const F={};FN.forEach((f,i)=>F[f[0]]=1<<i);
+const DT=0.01,clamp=(v,a,b)=>v<a?a:v>b?b:v;
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const gauss=()=>{let u=rnd()||1e-9,v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*v)};
+const opt={aw:true,ff:true,spring:true};
+class Pid{constructor(kp,ki,kd,lo,hi,tau=0.5){Object.assign(this,{kp,ki,kd,lo,hi,tau});this.reset()}
+ reset(){this.i=0;this.d=0;this.first=true;this.prev=0}
+ update(sp,pv,ff=0){const e=sp-pv;if(this.first){this.prev=pv;this.first=false}
+  const dr=-(pv-this.prev)/DT;this.d+=(dr-this.d)*DT/(this.tau+DT);this.prev=pv;
+  const uu=ff+this.kp*e+this.i+this.kd*this.d,u=clamp(uu,this.lo,this.hi);
+  const sat=u!==uu&&((uu>u&&e>0)||(uu<u&&e<0));if(!opt.aw||!sat)this.i+=this.ki*e*DT;return u}}
+const R={stage:150,tool:400,ramp:20,force:50,fr:1,dwell:16,disp:0.8,cool:150};
+const L={tmax:430,tcmin:-20,tcmax:600,fmax:60,body:45,vac:40,heat:240,contact:15,cn:0.5,wd:1};
+const C={st:'IDLE',f:0,t:0,noHost:0,fsp:0,tsp:25,tprev:25,picked:false,
+ sp:new Pid(12,.05,20,0,300),tp:new Pid(6,.5,.3,0,150),fp:new Pid(.8,2,0,-8,8)};
+const P={Ts:25,Tp:25,Tb:25,Tt:25,z:-1,v:0,vac:0,dieTool:false,die:'none',glue:0,broken:false,extra:0};
+const IN={estop:false,door:false,host:true};
+let T=0,running=true,alignOk=false,okT=0,autoOn=false,autoT=0;
+const A={dx:0,dy:0,dt:0,mx:0,my:0,mt:0};const SEP=600;
+function enter(s){if(s!==C.st)logE(`${C.st} → ${s}`,s==='FAULT');C.st=s;C.t=0;if(s==='PRESS')C.fp.reset();
+ if(s==='APPROACH'&&P.z<-1)P.z=-1;if(s==='ALIGN'){A.dx=(rnd()<.5?-1:1)*(8+22*rnd());A.dy=(rnd()<.5?-1:1)*(8+22*rnd());A.dt=(rnd()-.5)*.2;autoOn=false}}
+function start(){if(C.st!=='IDLE'&&C.st!=='DONE')return;C.f=0;C.picked=false;C.sp.reset();C.tp.reset();C.fp.reset();C.tsp=C.tprev=R.stage;P.die='none';P.glue=0;P.dieTool=false;enter('PREHEAT')}
+function abort(){if(C.st!=='FAULT'&&C.st!=='IDLE'&&C.st!=='DONE'){logE('ABORT 명령');enter('COOL')}}
+function resetF(){if(C.st!=='FAULT')return;if(C.f&(F.ESTOP|F.DOOR|F.TC_OPEN|F.STAGE_HOT)){logE('RESET 거부: 원인이 남아 있음',true);return}C.f=0;enter('IDLE')}
+function ilk(i){let f=0;const idle=C.st==='IDLE'||C.st==='DONE';if(i.estop)f|=F.ESTOP;if(i.door&&!idle)f|=F.DOOR;
+ const bad=t=>t<L.tcmin||t>L.tcmax||t!==t;if(bad(i.Ts)||bad(i.Tt))f|=F.TC_OPEN;else if(i.Ts>L.tmax||i.Tt>L.tmax)f|=F.OVER_TEMP;
+ if(i.F>L.fmax)f|=F.OVERLOAD;if(i.Tb>L.body)f|=F.STAGE_HOT;if(C.picked&&C.st==='APPROACH'&&i.vac<L.vac)f|=F.VACUUM_LOST;
+ if(C.noHost>L.wd&&!idle)f|=F.WATCHDOG;return f}
+function safe(o,i){Object.assign(o,{sw:0,tw:0,disp:false,air:true,vac:false,zv:(i.F>.2&&!i.estop)?-1:0})}
+function ctl(i){const o={sw:0,tw:0,zv:0,vac:false,disp:false,air:false};C.t+=DT;C.noHost=i.host?0:C.noHost+DT;
+ const f=ilk(i);const live=F.ESTOP|F.DOOR|F.TC_OPEN|F.STAGE_HOT;
+ if(C.st==='FAULT'){C.f=(C.f&~live)|(f&live);safe(o,i);return o}
+ if(f&&C.st!=='IDLE'){C.f|=f;logE('인터락: '+FN.filter(x=>f&F[x[0]]).map(x=>x[1]).join(', '),true);enter('FAULT');safe(o,i);return o}
+ if(!['IDLE','DONE','COOL'].includes(C.st)){o.sw=C.sp.update(R.stage,i.Ts,.078*(R.stage-25));
+  const ramp=(C.tsp-C.tprev)/DT;C.tprev=C.tsp;o.tw=C.tp.update(C.tsp,i.Tt,opt.ff?5.9*ramp+.075*(C.tsp-25):0)}
+ let zff=0;const fm=i.F;
+ switch(C.st){
+ case 'PREHEAT':C.tsp=R.stage;if(Math.abs(i.Ts-R.stage)<2&&Math.abs(i.Tt-C.tsp)<2&&C.t>1)enter('DISPENSE');else if(C.t>L.heat){C.f|=F.HEAT_TIMEOUT;logE('승온 시간 초과',true);enter('FAULT')}break;
+ case 'DISPENSE':o.disp=C.t<R.disp;if(C.t>=R.disp+.5)enter('ALIGN');break;
+ case 'ALIGN':if(i.align)enter('PICKUP');break;
+ case 'PICKUP':o.vac=true;if(i.vac>=L.vac&&C.t>.3){C.picked=true;enter('APPROACH')}else if(C.t>3){C.f|=F.VACUUM_LOST;logE('픽업 실패: 진공 미형성',true);enter('FAULT')}break;
+ case 'APPROACH':o.vac=true;o.zv=.2;if(fm>L.cn)enter('PRESS');else if(C.t>L.contact){C.f|=F.CONTACT_TIMEOUT;enter('FAULT')}break;
+ case 'PRESS':case 'DWELL':{const k=9.52;
+  if(C.st==='PRESS'){C.fsp=R.force*clamp(C.t/R.fr,0,1);zff=C.t<R.fr?(R.force/R.fr)/k:0;if(C.t>=R.fr+.3)enter('DWELL')}
+  else{C.fsp=R.force;C.tsp=clamp(R.stage+R.ramp*C.t,0,R.tool);if(C.t>=R.dwell)enter('RELEASE')}
+  o.zv=C.fp.update(C.fsp,fm,zff);break}
+ case 'RELEASE':C.fsp=R.force*clamp(1-C.t,0,1);o.zv=C.fp.update(C.fsp,fm,C.t<1?-R.force/9.52:-1);C.tsp=R.cool;if(C.t>1&&fm<.2)enter('COOL');break;
+ case 'COOL':o.air=true;o.zv=C.t<2?-2:0;if(i.Tt<=R.cool&&C.t>2){enter('DONE');logE('본딩 완료')}break}
+ return o}
+const rad=(e,A,T,Ta=25)=>e*5.670374e-8*A*((T+273.15)**4-(Ta+273.15)**4);
+function plant(o,dt){const Ps=P.broken?0:o.sw,Pt=o.tw;
+ const ql=10*.0032*(P.Ts-25)+rad(.3,.0032,P.Ts),qd=.01257*(P.Ts-P.Tp)+rad(.1,.0016,P.Ts,P.Tp);
+ const qpa=1.2*(P.Tp-25),qps=.6*(P.Tp-P.Tb),qsa=.48*(P.Tb-25);
+ P.Ts+=dt*(Ps-ql-qd)/63.2;P.Tp+=dt*(qd-qpa-qps)/79.4;P.Tb+=dt*(qps-qsa)/1080;
+ const h=o.air?180:10,At=.0007;P.Tt+=dt*(Pt-(h*At*(P.Tt-25)+rad(.3,At,P.Tt)+.05*(P.Tt-25)))/5.925;
+ P.v+=(o.zv-P.v)*dt/.005;P.z+=P.v*dt;
+ const tg=(o.vac&&P.dieTool)?70:(o.vac?8:0);P.vac+=(tg-P.vac)*dt/.1}
+function force(){const g=17.3e-6*15*(P.Tt-150),pen=P.z+g,k=opt.spring?9.524:200;
+ const rp=.01*Math.sin(6.2832*12*T)+.006*Math.sin(6.2832*3.3*T+1);
+ return pen>0?Math.max(k*(pen+rp),0)+P.extra:0}
+let O={sw:0,tw:0,zv:0,vac:false,disp:false,air:false},Fm=0;
+function measure(){const s=.03,x1=-SEP/2,x2=SEP/2,th=A.dt*Math.PI/180;
+ const o1=[A.dx+gauss()*s,A.dy+th*x1+gauss()*s],o2=[A.dx+gauss()*s,A.dy+th*x2+gauss()*s];
+ A.mx=(o1[0]+o2[0])/2;A.my=(o1[1]+o2[1])/2;A.mt=Math.atan2(o2[1]-o1[1],SEP)*180/Math.PI}
+function step(){
+ const f=$('fTc').checked,ol=$('fOl').checked,vl=$('fVac').checked;P.broken=$('fHt').checked;
+ P.extra=(ol&&C.st==='DWELL'&&P.z>0)?15:0;
+ if(vl&&P.dieTool){P.dieTool=false;P.die='drop';logE('다이 낙하',true)}
+ if(C.st==='PICKUP'&&O.vac&&!vl&&!P.dieTool){P.dieTool=true;P.die='tool'}
+ if(C.st==='ALIGN'){if(Math.round(T*100)%10===0)measure();
+  if(autoOn){autoT+=DT;if(autoT>=.5){autoT=0;const e=1+gauss()*.03;A.dx-=A.mx*e+(rnd()-.5)*.1;A.dy-=A.my*e+(rnd()-.5)*.1;A.dt-=A.mt*e+(rnd()-.5)*.001;logE(`비전 보정 ΔX ${A.mx.toFixed(2)} ΔY ${A.my.toFixed(2)} µm`)}}
+  const good=Math.abs(A.mx)<1&&Math.abs(A.my)<1&&Math.abs(A.mt)<.01;okT=good?okT+DT:0;alignOk=okT>=.3;if(alignOk){autoOn=false;logE('ALIGN_OK 송신')}}
+ else alignOk=false;
+ Fm=force();
+ const i={Ts:P.Ts+.3*gauss(),Tt:f?1372:P.Tt+.3*gauss(),Tb:P.Tb,F:Fm+.08*gauss(),vac:P.vac,estop:IN.estop,door:$('door').checked,host:!$('host').checked,align:alignOk};
+ const prev=C.st;O=ctl(i);
+ if(prev==='DISPENSE'||C.st==='DISPENSE')if(O.disp)P.glue=Math.min(1.4,P.glue+DT/R.disp);
+ if(prev==='RELEASE'&&C.st==='COOL'&&P.die==='tool'){P.die='bonded';P.dieTool=false}
+ if(C.st==='RELEASE'&&P.die==='tool')P.dieTool=false;
+ for(let j=0;j<10;j++)plant(O,.001);T+=DT}
+const H=[];let hT=0;
+function rec(){H.push([T,P.Tt,C.tsp,P.Ts,Fm,C.fsp,P.Tb]);while(H.length&&H[0][0]<T-120)H.shift()}
+const logEl=$('log');function logE(m,e){const li=document.createElement('li');if(e)li.className='e';const b=document.createElement('b');b.textContent=T.toFixed(1)+' s';li.append(b,m);logEl.prepend(li);while(logEl.children.length>80)logEl.lastChild.remove()}
+// --- recipe UI
+const RD=[['stage','기판 예열',100,200,1,'°C'],['tool','툴 본딩 온도',200,420,5,'°C'],['force','본딩 하중',10,58,1,'N'],['dwell','가압 유지',6,30,1,'s'],['disp','디스펜싱',.2,2,.1,'s']];
+$('rcp').innerHTML=RD.map(r=>`<label for="r_${r[0]}">${r[1]}<input type="range" id="r_${r[0]}" min="${r[2]}" max="${r[3]}" step="${r[4]}" value="${R[r[0]]}"><output id="o_${r[0]}" class="num">${R[r[0]]} ${r[5]}</output></label>`).join('');
+RD.forEach(r=>$('r_'+r[0]).addEventListener('input',e=>{R[r[0]]=+e.target.value;R.cool=Math.min(150,R.stage);$('o_'+r[0]).textContent=R[r[0]]+' '+r[5]}));
+const PRE={ag:{stage:150,tool:400,force:50,dwell:16,disp:.8},ep:{stage:120,tool:150,force:20,dwell:8,disp:1.2}};
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{if(!['IDLE','DONE'].includes(C.st))return;Object.assign(R,PRE[b.dataset.p]);R.cool=Math.min(150,R.stage);RD.forEach(r=>{$('r_'+r[0]).value=R[r[0]];$('o_'+r[0]).textContent=R[r[0]]+' '+r[5]});logE('레시피 프리셋 적용')}));
+$('route').innerHTML=S.map(s=>`<i id="s_${s}" class="${s==='FAULT'?'f':''}">${s}</i>`).join('');
+$('ilk').innerHTML=FN.map(f=>`<span id="i_${f[0]}">${f[1]}</span>`).join('');
+$('read').innerHTML=[['rTt','툴 온도'],['rTs','기판 히터'],['rTb','정밀 스테이지'],['rF','하중'],['rZ','Z 위치'],['rV','진공'],['rWs','기판 히터 출력'],['rWt','툴 히터 출력']].map(r=>`<div><small>${r[1]}</small><b id="${r[0]}">–</b></div>`).join('');
+// --- controls
+$('start').onclick=()=>{start();logE('START 명령')};$('abort').onclick=abort;$('reset').onclick=()=>{resetF();logE('RESET 명령')};
+$('estop').onclick=()=>{IN.estop=!IN.estop;$('estop').classList.toggle('on',IN.estop);$('estop').setAttribute('aria-pressed',IN.estop);$('estop').textContent=IN.estop?'해제':'E-STOP';logE(IN.estop?'E-STOP 눌림':'E-STOP 해제',IN.estop)};
+$('pause').onclick=()=>{running=!running;$('pause').textContent=running?'일시정지':'계속'};
+$('auto').onclick=()=>{if(C.st==='ALIGN'){autoOn=true;autoT=.5}};
+['oAw','oFf','oSp'].forEach(id=>$(id).addEventListener('change',()=>{opt.aw=$('oAw').checked;opt.ff=$('oFf').checked;opt.spring=$('oSp').checked;logE('설계 옵션 변경')}));
+function jog(k){if(C.st!=='ALIGN')return;const s=+$('step').value,ts=s===10?.05:s===1?.01:.002,e=1+gauss()*.02;
+ if(k==='x+')A.dx+=s*e;if(k==='x-')A.dx-=s*e;if(k==='y+')A.dy+=s*e;if(k==='y-')A.dy-=s*e;if(k==='t+')A.dt+=ts*e;if(k==='t-')A.dt-=ts*e;measure()}
+document.querySelectorAll('[data-j]').forEach(b=>b.addEventListener('click',()=>jog(b.dataset.j)));
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;const m={ArrowLeft:'x-',ArrowRight:'x+',ArrowUp:'y-',ArrowDown:'y+','[':'t-',']':'t+'}[e.key];if(m&&C.st==='ALIGN'){e.preventDefault();jog(m)}});
+// --- machine drawing
+const svg=$('mach');
+svg.innerHTML=`<defs><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--line)" stroke-width="2"/></pattern></defs>
+<rect id="doorR" x="14" y="14" width="612" height="384" rx="10" fill="none" stroke="var(--line)" stroke-dasharray="6 6" stroke-width="2"/>
+<rect x="30" y="378" width="580" height="22" rx="3" fill="url(#hat)" stroke="var(--mute)"/>
+<rect x="480" y="58" width="36" height="320" fill="var(--pale)" stroke="var(--mute)"/>
+<rect x="472" y="26" width="52" height="34" rx="6" fill="var(--pale)" stroke="var(--mute)"/>
+<circle id="lR" cx="484" cy="43" r="7"/><circle id="lY" cx="498" cy="43" r="7"/><circle id="lG" cx="512" cy="43" r="7"/>
+<g id="car"><rect x="420" y="128" width="62" height="56" rx="4" fill="var(--co)"/><rect x="268" y="150" width="156" height="16" fill="var(--co)"/><rect x="278" y="166" width="24" height="8" fill="var(--co)"/><text x="312" y="200">컴플라이언스 스프링</text></g>
+<polyline id="spr" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
+<g id="head"><rect x="272" y="226" width="36" height="14" rx="2" fill="var(--mute)"/><rect id="tool" x="279" y="240" width="22" height="54" rx="2" stroke="var(--ink)"/><rect id="dieT" x="276" y="294" width="28" height="6" fill="#5b6b8a"/><text x="312" y="262">본딩 툴 · 히터</text></g>
+<g id="air" opacity="0"><path d="M246 262 q10 -8 20 0 M246 274 q10 -8 20 0 M314 262 q10 -8 20 0 M314 274 q10 -8 20 0" stroke="#4fb3e8" stroke-width="2" fill="none"/></g>
+<ellipse id="glue" cx="290" cy="306" rx="0" ry="3" fill="#c8b98a"/>
+<rect id="dieS" x="276" y="300" width="28" height="6" fill="#5b6b8a" opacity="0"/>
+<rect id="sub" x="236" y="306" width="108" height="8" fill="#2f7d5b"/>
+<rect id="blk" x="226" y="314" width="128" height="30" rx="2" stroke="var(--ink)"/>
+<rect x="216" y="344" width="148" height="12" fill="#4fb3e8" opacity=".7"/>
+<rect x="206" y="356" width="168" height="22" rx="3" fill="var(--pale)" stroke="var(--mute)"/><circle cx="220" cy="367" r="5" fill="var(--mute)"/><circle cx="360" cy="367" r="5" fill="var(--mute)"/>
+<rect x="150" y="196" width="16" height="70" rx="3" fill="var(--pale)" stroke="var(--mute)" transform="rotate(-28 158 231)"/><line id="ndl" x1="175" y1="262" x2="240" y2="302" stroke="var(--mute)" stroke-width="2"/>
+<rect x="40" y="228" width="70" height="34" rx="4" fill="var(--ink)" opacity=".85"/><rect x="110" y="236" width="24" height="18" fill="var(--mute)"/><line x1="134" y1="245" x2="270" y2="304" stroke="var(--co2)" stroke-dasharray="4 5" id="ray"/>
+<text x="524" y="110">Z축</text><text x="524" y="128">볼스크루</text><text x="362" y="332">기판 · 히터 블록</text><text x="372" y="354">냉각판</text><text x="198" y="372" text-anchor="end">XYθ 정밀 스테이지</text><text x="40" y="220">카메라</text><text x="112" y="186">디스펜서</text><text id="doorT" x="440" y="420"></text>`;
+const sv=id=>svg.querySelector('#'+id);
+function heatCol(t){const k=clamp((t-25)/375,0,1);const a=[138,143,152],b=[232,163,23],c=[215,38,61];const m=k<.5?a.map((v,i)=>v+(b[i]-v)*k*2):b.map((v,i)=>v+(c[i]-v)*(k-.5)*2);return `rgb(${m.map(Math.round)})`}
+function drawMach(){const g=17.3e-6*15*(P.Tt-150),pen=P.z+g;const ty=clamp(Math.min(pen,0)*55,-95,0),cy=ty+clamp(Math.max(pen,0),0,6)*5;
+ sv('head').setAttribute('transform',`translate(0 ${ty})`);sv('car').setAttribute('transform',`translate(0 ${cy})`);
+ const y0=174+cy,y1=226+ty,n=8;let pts=`290,${y0} `;for(let j=1;j<n;j++)pts+=`${j%2?280:300},${y0+(y1-y0)*j/n} `;sv('spr').setAttribute('points',pts+`290,${y1}`);
+ sv('tool').setAttribute('fill',heatCol(P.Tt));sv('blk').setAttribute('fill',heatCol(P.Ts));
+ sv('dieT').setAttribute('opacity',P.dieTool?1:0);
+ const dS=sv('dieS');dS.setAttribute('opacity',P.die==='bonded'||P.die==='drop'?1:0);dS.setAttribute('transform',P.die==='drop'?'translate(34 0) rotate(8 290 303)':'');
+ sv('glue').setAttribute('rx',P.glue*12);sv('air').setAttribute('opacity',O.air&&C.st!=='IDLE'&&C.st!=='DONE'?1:0);
+ sv('ndl').setAttribute('stroke',O.disp?'#c8b98a':'var(--mute)');sv('ray').setAttribute('opacity',C.st==='ALIGN'?1:.25);
+ const fa=C.st==='FAULT',dn=C.st==='DONE'||C.st==='IDLE';sv('lR').setAttribute('fill',fa&&(T*2|0)%2?'#d7263d':fa?'#7a1020':'var(--pale)');
+ sv('lY').setAttribute('fill',!fa&&!dn?'#e8a317':'var(--pale)');sv('lG').setAttribute('fill',dn?'#0f9d58':'var(--pale)');
+ const dr=$('door').checked;sv('doorR').setAttribute('stroke',dr?'#d7263d':'var(--line)');sv('doorT').textContent=dr?'도어 열림 (인터락 감시)':'';sv('doorT').setAttribute('fill',dr?'#d7263d':'var(--mute)')}
+// --- camera
+const cv=$('cam'),cx=cv.getContext('2d');
+function drawCam(){const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
+ const W=cv.width,Hh=cv.height,span=+$('zoom').value,half=W/2,sc=Math.min(half,Hh)/span;cx.fillStyle='#0c1016';cx.fillRect(0,0,W,Hh);
+ const th=A.dt*Math.PI/180,act=C.st==='ALIGN';
+ [-1,1].forEach((sgn,k)=>{const ox=k*half+half/2,oy=Hh/2;cx.save();cx.beginPath();cx.rect(k*half,0,half,Hh);cx.clip();
+  cx.strokeStyle='#ffffff14';cx.lineWidth=1;const gs=span>60?20:span>20?5:2;for(let u=-span;u<=span;u+=gs){cx.beginPath();cx.moveTo(ox+u*sc,0);cx.lineTo(ox+u*sc,Hh);cx.moveTo(k*half,oy+u*sc);cx.lineTo(k*half+half,oy+u*sc);cx.stroke()}
+  cx.fillStyle='#cfd6e4';const a=30*sc,w=4*sc;cx.fillRect(ox-a,oy-w/2,2*a,w);cx.fillRect(ox-w/2,oy-a,w,2*a);
+  cx.strokeStyle='#0f9d58';cx.setLineDash([4,4]);cx.beginPath();cx.arc(ox,oy,Math.max(1*sc,2),0,6.2832);cx.stroke();cx.setLineDash([]);
+  if(act){const xi=sgn*SEP/2,mx=ox+A.dx*sc,my=oy+(A.dy+th*xi)*sc,q=8*sc;cx.strokeStyle='#6f8dff';cx.lineWidth=Math.max(2*sc,1.5);cx.strokeRect(mx-q,my-q,2*q,2*q);cx.beginPath();cx.moveTo(mx-3,my);cx.lineTo(mx+3,my);cx.moveTo(mx,my-3);cx.lineTo(mx,my+3);cx.stroke()}
+  cx.restore();cx.fillStyle='#98a2b8';cx.font=`${12*dpr}px Inter,sans-serif`;cx.fillText(k?'마크 R (+300 µm)':'마크 L (−300 µm)',k*half+8*dpr,16*dpr)});
+ cx.fillStyle='#ffffff30';cx.fillRect(half-1,0,2,Hh);
+ const bar=span>60?20:span>20?10:2;cx.fillStyle='#cfd6e4';cx.fillRect(W-12*dpr-bar*sc,Hh-14*dpr,bar*sc,3*dpr);cx.font=`${12*dpr}px Inter,sans-serif`;cx.fillText(bar+' µm',W-12*dpr-bar*sc,Hh-20*dpr);
+ if(!act){cx.fillStyle='#98a2b8';cx.font=`${13*dpr}px "Noto Sans KR",sans-serif`;cx.fillText('ALIGN 단계에서 다이 마크가 표시됩니다',10*dpr,Hh-12*dpr)}
+ const fx=(v,u,lim)=>{const el=$(u);el.textContent=act?v.toFixed(u==='mt'?3:2)+(u==='mt'?'°':' µm'):'–';el.className=act?(Math.abs(v)<lim?'ok':'ng'):''};
+ fx(A.mx,'mx',1);fx(A.my,'my',1);fx(A.mt,'mt',.01)}
+// --- charts
+function chart(el,series,ymax,lim){const W=el.clientWidth,Hc=el.clientHeight;if(!W)return;const m={l:38,r:10,t:8,b:22},w=W-m.l-m.r,h=Hc-m.t-m.b;
+ const t1=Math.max(T,120),t0=t1-120,X=t=>m.l+(t-t0)/120*w,Y=v=>m.t+h-clamp(v,0,ymax)/ymax*h;let s='';
+ const st=ymax>100?100:10;for(let v=0;v<=ymax;v+=st)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+ for(let t=Math.ceil(t0/20)*20;t<=t1;t+=20)if(W>=520||t%40===0)s+=`<text x="${X(t)}" y="${Hc-6}" text-anchor="middle">${t}s</text>`;
+ if(lim)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--bad)" stroke-dasharray="5 4"/>`;
+ series.forEach(([i,col,dash,lab])=>{if(!H.length)return;const d=H.map(p=>`${X(p[0]).toFixed(1)},${Y(p[i]).toFixed(1)}`).join(' ');s+=`<polyline points="${d}" fill="none" stroke="${col}" stroke-width="${dash?1.5:2.2}" ${dash?'stroke-dasharray="5 4"':''}/>`;
+  });el.innerHTML=s}
+// --- UI loop
+let last=performance.now(),acc=0,uiT=0;
+function ui(){$('badge').textContent=C.st;$('badge').className='badge'+(C.st==='FAULT'?' fault':C.st==='DONE'?' done':'');$('clock').textContent=`t = ${T.toFixed(1)} s`;
+ const idx=S.indexOf(C.st);S.forEach((s,i)=>{const e=$('s_'+s);e.className=(s==='FAULT'?'f ':'')+(i===idx?'on':(i<idx&&C.st!=='FAULT'?'past':''))});
+ FN.forEach(f=>$('i_'+f[0]).classList.toggle('on',!!(C.f&F[f[0]])));
+ $('rTt').textContent=P.Tt.toFixed(1)+' °C';$('rTt').style.color=heatCol(P.Tt);$('rTs').textContent=P.Ts.toFixed(1)+' °C';$('rTb').textContent=P.Tb.toFixed(1)+' °C';
+ $('rF').textContent=Fm.toFixed(2)+' N';$('rZ').textContent=P.z.toFixed(3)+' mm';$('rV').textContent=P.vac.toFixed(0)+' kPa';$('rWs').textContent=O.sw.toFixed(0)+' W';$('rWt').textContent=O.tw.toFixed(0)+' W';
+ const ed=['IDLE','DONE'].includes(C.st);RD.forEach(r=>$('r_'+r[0]).disabled=!ed);$('start').disabled=!ed;
+ const hint={IDLE:'레시피를 확인하고 START를 누르세요. ALIGN 단계에서 오른쪽 카메라 화면을 보며 직접 정렬합니다.',PREHEAT:'기판과 툴을 예열 중입니다. 배속을 높이면 빨리 진행됩니다.',DISPENSE:'디스펜서가 접착제를 토출합니다.',ALIGN:'카메라의 파란 사각형(다이 마크)을 십자(기판 마크) 중심으로 조그하거나 자동 정렬을 누르세요.',PICKUP:'진공으로 다이를 흡착합니다.',APPROACH:'0.2 mm/s 저속으로 접촉을 탐색합니다 (0.5 N 이상이면 접촉).',PRESS:'하중 PI 제어로 1 s 램프 가압.',DWELL:'하중을 유지한 채 툴을 20 °C/s로 펄스 가열합니다. 툴 열팽창을 하중 루프가 보상합니다.',RELEASE:'하중을 1 s에 걸쳐 해제합니다.',COOL:'에어 냉각과 2 mm 후퇴.',DONE:'완료. 다시 START로 새 기판을 본딩할 수 있습니다.',FAULT:'FAULT 래치: 히터·진공 OFF, 하중이 있으면 후퇴. 원인을 해제한 뒤 RESET을 누르세요.'}[C.st];
+ $('hint').textContent=hint;drawMach();drawCam();
+ chart($('chT'),[[1,'var(--heat)',0],[2,'var(--heat)',1],[3,'var(--co2)',0],[6,'var(--ok)',0]],450,430);
+ chart($('chF'),[[4,'var(--co2)',0],[5,'var(--mute)',1]],70,60)}
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(running){acc+=dt*(+$('speed').value);let n=0;while(acc>=DT&&n<4000){step();hT+=DT;if(hT>=.1){hT=0;rec()}acc-=DT;n++}if(n>=4000)acc=0}
+ uiT+=dt;if(uiT>.08){uiT=0;ui()}requestAnimationFrame(loop)}
+logE('시뮬레이터 준비. 기본 레시피: 기판 150 °C, 툴 400 °C, 50 N, 16 s');requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

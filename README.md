@@ -58,6 +58,22 @@ python media/add_narration.py      # (인터넷 연결 PC) 한국어 음성 나�
 Windows는 `tools/run_all.sh` 대신 각 `python sim/*.py`를 실행하고, 펌웨어 SIL은
 `g++ -std=c++17 -Ifirmware/core firmware/core/bonder_core.cpp firmware/test/sim_host.cpp -o sim_host`로 빌드합니다.
 
+### 온라인 조작 시뮬레이터 (`web/index.html`)
+
+설치 없이 브라우저로 `web/index.html`을 열면 장비를 직접 운전해 볼 수 있습니다. 펌웨어 `bonder_core`와 같은 상태머신·PID·인터락,
+`sim_host`와 같은 플랜트 모델을 JavaScript로 옮겨 10 ms 주기로 실행합니다.
+
+- START / ABORT / RESET / E-STOP, 도어·통신 끊김 스위치
+- ALIGN 단계에서 카메라 화면을 보며 XYθ 조그로 직접 정렬하거나 자동 비전 정렬
+- 레시피(기판·툴 온도, 하중, 유지 시간, 도포 시간)와 프리셋
+- 고장 주입(열전대 단선, 이물 간섭, 진공 누설, 히터 고장) → 인터락 래치 확인
+- 안티와인드업 / 툴 피드포워드 / 컴플라이언스 스프링을 꺼서 v1 방식과 비교
+
+### 발표 자료
+
+`node tools/build_deck.js` (pptxgenjs) → `docs/report/교육용다이본더_v2_기말발표_20251016_구진모.pptx`.
+중간 과제의 MISUMI 실물 부품 CAD 조립과, CAD가 없는 부품을 조건 만족 형상으로 가정한 방법을 3~4쪽에 정리했습니다.
+
 ## 4. 본딩 시퀀스 (펌웨어 상태머신)
 
 ```
