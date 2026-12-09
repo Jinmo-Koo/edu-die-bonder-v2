@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>다이본더 v2 3D 조작 시뮬레이터</title>
+<meta name="claude:search" content="교육용 수동 다이본더 v2를 3D로 보며 직접 조작하는 온라인 시뮬레이터. 4040 알루미늄 프레임, Z축 본딩 헤드, 카메라, 디스펜서, XYθ 스테이지와 히터 블록이 펌웨어와 같은 상태머신·PID·인터락 로직에 따라 움직이고 달아오른다. 자동 공정과 수동 조그, 카메라 정렬, 레시피, 고장 주입과 인터락, 온도·하중 실시간 그래프를 갖춘 장비 HMI이자 디지털 트윈.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: the operator HMI of a teaching machine, exact and calm
+   IDEA the touch panel bolted to the bonder, with the machine itself as a live 3D twin in the middle
+   PICTURE the 3D bonder (frame, head, camera, dispenser, XYθ stage, heater) moving and glowing with the process
+   COLOUR white / night #0a0d18 grounds, cobalt #1240e0 strip and actions, heat orange-red for temperature, red only for faults
+   TYPE Space Grotesk numbers + Noto Sans KR text
+   LAYOUT strip; controls | 3D twin with step cards | monitor and camera; trends and safety below; 720px: twin on top, two columns; phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0d1220,#e8ecf6);--mute:light-dark(#566078,#9aa4bb);--pale:light-dark(#eef2ff,#141a2e);--line:light-dark(#d3daf0,#283153);--co:#1240e0;--co2:light-dark(#1240e0,#7d97ff);--heat:#e4572e;--ok:#0f9d58;--bad:#d7263d;--view:light-dark(#e7ebf3,#111628)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--co);color:#fff;padding:10px max(2vw,16px);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+header h1{font:600 clamp(19px,2.2vw,26px)/1.15 "Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0;flex:1 1 320px}
+header h1 small{display:block;font:400 13px/1.4 "Noto Sans KR",sans-serif;opacity:.88;letter-spacing:0;margin-top:2px}
+.hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{font:600 18px "Space Grotesk",sans-serif;padding:5px 14px;border-radius:8px;background:#fff;color:var(--co);white-space:nowrap}
+.badge.fault{background:var(--bad);color:#fff}.badge.done{background:var(--ok);color:#fff}
+header select,header .hb{min-height:40px;border-radius:8px;border:0;background:#fff;color:#0d1220;font:inherit;font-size:14px;padding:0 10px;cursor:pointer}
+header label{font-size:13px}
+main{display:grid;gap:12px;padding:12px max(2vw,16px) 28px;grid-template-columns:290px minmax(0,1fr) 330px;grid-template-areas:"ctl view mon" "low low low";max-width:1680px;margin:0 auto}
+#ctl{grid-area:ctl}#viewP{grid-area:view}#mon{grid-area:mon}#low{grid-area:low}
+.col{display:grid;gap:12px;align-content:start}
+.panel{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.panel h2{font:600 15px/1.3 "Noto Sans KR",sans-serif;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.panel h2 span{font-weight:400;font-size:13px;color:var(--mute)}
+.btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pale);color:var(--ink);font:600 14px "Noto Sans KR",sans-serif;cursor:pointer;padding:0 10px}
+.btn:hover{border-color:var(--co2)}.btn:active{transform:translateY(1px)}.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--co2);outline-offset:2px}
+.btn.go{background:var(--co);color:#fff;border-color:var(--co)}
+.btn.on{background:var(--co);color:#fff}
+.next{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--co) 55%,transparent)}50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--co) 0%,transparent)}}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:8px}
+.seg button{min-height:40px;border:0;background:var(--bg);color:var(--ink);font:600 14px "Noto Sans KR",sans-serif;cursor:pointer}
+.seg button.on{background:var(--co);color:#fff}
+.estop{display:flex;align-items:center;gap:12px;margin-top:8px}
+.estop button{width:72px;height:72px;border-radius:50%;border:0;background:var(--bad);color:#fff;font:700 12px "Space Grotesk",sans-serif;cursor:pointer;box-shadow:0 0 0 5px #f2c200;flex:none}
+.estop button.on{background:#6e0d1c;box-shadow:0 0 0 5px var(--bad)}
+.tog{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;cursor:pointer}
+.tog input{width:19px;height:19px;accent-color:var(--co);flex:none}
+.sl{display:grid;grid-template-columns:4.6em minmax(0,1fr) 5.4em;gap:8px;align-items:center;min-height:38px;font-size:14px}
+.sl output{font:600 14px "Space Grotesk",sans-serif;text-align:right;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--co);height:26px}
+.dis{opacity:.45;pointer-events:none}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+#viewP{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.vw{position:relative;flex:1 1 auto;min-height:clamp(380px,58vh,640px);background:var(--view)}
+.vw canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.vbar{position:absolute;left:10px;top:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.vbar button,.vbar label{pointer-events:auto;min-height:34px;border-radius:8px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 88%,transparent);color:var(--ink);font:600 13px "Noto Sans KR",sans-serif;padding:0 10px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.vbar label input{accent-color:var(--co)}
+.vbar .sp{flex:1}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:6px;white-space:nowrap;transform:translate(12px,12px);display:none}
+.vinfo{position:absolute;left:10px;bottom:10px;max-width:min(360px,calc(100% - 20px));background:color-mix(in srgb,var(--bg) 92%,transparent);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;display:none}
+.vinfo b{display:block;font-size:15px}.vinfo i{font-style:normal;display:inline-block;margin-top:4px;padding:1px 8px;border-radius:6px;font-weight:600;font-size:12px}
+.src-m{background:#dfe7ff;color:#1240e0}.src-a{background:#ffe9d6;color:#9a4b0b}.src-n{background:#d8f3e4;color:#0b6b3b}
+.vhelp{position:absolute;right:10px;bottom:10px;font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:3px 8px;border-radius:6px}
+.steps{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;padding:10px 12px 4px}
+.st{border:1px solid var(--line);border-radius:9px;padding:6px 8px;font-size:13px;line-height:1.25;background:var(--bg)}
+.st b{display:block;font-weight:600}.st small{color:var(--mute);font-size:12px}
+.st .pb{height:4px;border-radius:2px;background:var(--pale);margin-top:5px;overflow:hidden}.st .pb i{display:block;height:100%;width:0;background:var(--co)}
+.st.on{border-color:var(--co);box-shadow:inset 0 0 0 1px var(--co)}.st.done .pb i{background:var(--ok)}.st.done{color:var(--mute)}
+.st.fault{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}.st.fault .pb i{background:var(--bad)}
+.hint{margin:6px 12px 12px;font-size:14px;padding:8px 12px;border-radius:8px;background:var(--pale)}
+.hint.bad{background:color-mix(in srgb,var(--bad) 14%,var(--bg));color:var(--ink)}
+.gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.gauges>div{background:var(--pale);border-radius:8px;padding:6px 10px}
+.gauges small{color:var(--mute);font-size:12px;display:block}
+.gauges b{font:600 21px/1.15 "Space Grotesk",sans-serif;white-space:nowrap}
+.gauges .bar{height:4px;background:var(--line);border-radius:2px;margin-top:4px;overflow:hidden}.gauges .bar i{display:block;height:100%;width:0}
+.cam{position:relative;width:100%;aspect-ratio:2/1;border-radius:8px;overflow:hidden;background:#0c1016}
+.cam canvas{position:absolute;inset:0;width:100%;height:100%}
+.meas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0;text-align:center}
+.meas small{color:var(--mute);font-size:12px}.meas b{display:block;font:600 17px "Space Grotesk",sans-serif}
+.ok{color:var(--ok)}.ng{color:var(--bad)}
+select.f{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;padding:0 6px;width:100%}
+#low{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.fig{position:relative;height:200px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:12px "Noto Sans KR",sans-serif;fill:var(--mute)}
+.ilk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 12px;font-size:14px}
+.ilk span{display:flex;gap:8px;align-items:center}
+.ilk span::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--pale);border:1px solid var(--line);flex:none}
+.ilk span.on::before{background:var(--bad);border-color:var(--bad);box-shadow:0 0 6px var(--bad)}
+.log{height:178px;overflow:auto;font-size:13px;margin:0;padding:0;list-style:none}
+.log li{padding:2px 0;border-bottom:1px solid var(--line)}.log li b{font:500 13px "Space Grotesk",sans-serif;color:var(--mute);margin-right:8px}
+.log li.e{color:var(--bad)}
+.toast{position:fixed;right:16px;bottom:16px;z-index:9;display:grid;gap:8px;pointer-events:none}
+.toast div{background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;max-width:320px;box-shadow:0 6px 18px #0003}
+.toast div.e{background:var(--bad);color:#fff}
+.fb{display:none;padding:40px 20px;text-align:center;color:var(--mute)}
+@media(max-width:1280px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"view view" "ctl mon" "low low"}}
+@media(max-width:1280px){.steps{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:700px){main{grid-template-columns:minmax(0,1fr);grid-template-areas:"view" "ctl" "mon" "low"}.steps{grid-template-columns:repeat(3,minmax(0,1fr))}.vw{height:62vw;min-height:300px}.vhelp{display:none}}
+@media(prefers-reduced-motion:reduce){.next{animation:none;outline:3px solid var(--co2)}.btn:active{transform:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>교육용 다이본더 v2 · 3D 조작 시뮬레이터<small>MISUMI 실물 부품 기반 v1 CAD를 고도화한 v2 장비 · 펌웨어와 같은 상태머신·PID·인터락을 10 ms 주기로 실행</small></h1>
+  <div class="hd">
+    <span class="badge" id="badge">IDLE</span>
+    <span class="num" id="clock" style="font-size:17px;white-space:nowrap">t = 0.0 s</span>
+    <label for="speed">배속</label>
+    <select id="speed"><option>1</option><option>2</option><option selected>5</option><option>10</option><option>20</option></select>
+    <button class="hb" id="pause">일시정지</button>
+    <label class="tog" style="min-height:40px"><input type="checkbox" id="guide" checked>가이드</label>
+  </div>
+</header>
+<main>
+  <div class="col" id="ctl">
+    <section class="panel">
+      <h2>운전 <span>Esc = 비상정지</span></h2>
+      <div class="seg" role="group" aria-label="운전 모드"><button id="mAuto" class="on">자동 공정</button><button id="mMan">수동 조작</button></div>
+      <div class="g3"><button class="btn go" id="start">START</button><button class="btn" id="abort">ABORT</button><button class="btn" id="reset">RESET</button></div>
+      <div class="estop"><button id="estop" aria-pressed="false">E-STOP</button>
+        <div><label class="tog"><input type="checkbox" id="door">전면 도어 열림</label><label class="tog"><input type="checkbox" id="host">호스트 통신 끊김</label></div></div>
+    </section>
+    <section class="panel" id="manP">
+      <h2>수동 조작 <span id="manState">IDLE·수동 모드에서 사용</span></h2>
+      <div class="sl"><label for="jX">X</label><input type="range" id="jX" min="-5" max="5" step="0.01" value="0"><output id="oX" class="num">0.00 mm</output></div>
+      <div class="sl"><label for="jY">Y</label><input type="range" id="jY" min="-5" max="5" step="0.01" value="0"><output id="oY" class="num">0.00 mm</output></div>
+      <div class="sl"><label for="jT">θ</label><input type="range" id="jT" min="-5" max="5" step="0.01" value="0"><output id="oT" class="num">0.00°</output></div>
+      <div class="sl"><label for="jZ">Z 높이</label><input type="range" id="jZ" min="-6" max="60" step="0.05" value="40"><output id="oZ" class="num">40.00 mm</output></div>
+      <div class="g3" style="margin-top:4px"><button class="btn" id="zUp">Z +0.05</button><button class="btn" id="zDn">Z −0.05</button><button class="btn" id="zTouch">접촉 위치</button></div>
+      <div class="g3" style="margin-top:6px"><button class="btn" id="mVac" aria-pressed="false">진공</button><button class="btn" id="mHeat" aria-pressed="false">예열 히터</button><button class="btn" id="mDisp">토출</button></div>
+      <p class="note">Z 높이는 접촉면 기준(− 는 스프링 압축). 수동 모드에서도 하중·온도는 실시간 계측되며, 자동 START 전 원점(40 mm)으로 복귀합니다.</p>
+    </section>
+    <section class="panel">
+      <h2>레시피 <span>IDLE / DONE에서 변경</span></h2>
+      <div id="rcp"></div>
+      <div class="g2" style="margin-top:6px"><button class="btn" data-p="ag">Ag 소결 400 °C</button><button class="btn" data-p="ep">에폭시 150 °C</button></div>
+    </section>
+  </div>
+
+  <section class="panel" id="viewP">
+    <div class="vw" id="vw">
+      <canvas id="gl" tabindex="0" aria-label="다이본더 3D 모델. 드래그로 회전, 휠로 확대"></canvas>
+      <div class="vbar">
+        <button data-v="iso">전체</button><button data-v="front">정면</button><button data-v="side">측면</button><button data-v="top">위</button><button data-v="work">작업부 확대</button>
+        <span class="sp"></span>
+        <label><input type="checkbox" id="glass" checked>아크릴 커버</label><label><input type="checkbox" id="auto">자동 회전</label>
+      </div>
+      <div class="tip" id="tip"></div>
+      <div class="vinfo" id="vinfo"></div>
+      <div class="vhelp">드래그 회전 · 우클릭/Shift 이동 · 휠 확대 · 부품 클릭 = 정보</div>
+      <div class="fb" id="fb">이 브라우저에서 WebGL을 쓸 수 없어 3D 모델을 표시하지 못했습니다. 나머지 기능은 그대로 동작합니다.</div>
+    </div>
+    <div class="steps" id="steps"></div>
+    <p class="hint" id="hint">레시피를 확인하고 START를 누르세요.</p>
+  </section>
+
+  <div class="col" id="mon">
+    <section class="panel">
+      <h2>실시간 공정 모니터</h2>
+      <div class="gauges" id="gg"></div>
+    </section>
+    <section class="panel">
+      <h2>비전 정렬 <span>2× 텔레센트릭 · 1.725 µm/px</span></h2>
+      <div class="cam"><canvas id="cam"></canvas></div>
+      <div class="meas"><div><small>ΔX</small><b id="mx">–</b></div><div><small>ΔY</small><b id="my">–</b></div><div><small>Δθ</small><b id="mt">–</b></div></div>
+      <div class="g3">
+        <button class="btn" data-j="t-">θ ⟲</button><button class="btn" data-j="y-">Y ▲</button><button class="btn" data-j="t+">θ ⟳</button>
+        <button class="btn" data-j="x-">◀ X</button><button class="btn go" id="autoA">자동 정렬</button><button class="btn" data-j="x+">X ▶</button>
+        <select class="f" id="step" aria-label="조그 스텝"><option value="10">10 µm</option><option value="1" selected>1 µm</option><option value="0.2">0.2 µm</option></select>
+        <button class="btn" data-j="y+">Y ▼</button>
+        <select class="f" id="zoom" aria-label="시야"><option value="120" selected>시야 120</option><option value="40">시야 40</option><option value="12">시야 12</option></select>
+      </div>
+      <p class="note">|ΔX|,|ΔY| &lt; 1 µm, |Δθ| &lt; 0.01°가 0.3 s 유지되면 ALIGN_OK. θ 스텝 0.05/0.01/0.002°. 키보드 화살표와 [ ]로 조그.</p>
+    </section>
+  </div>
+
+  <div id="low">
+    <section class="panel"><h2>온도 <span><b style="color:var(--heat)">━</b> 툴 <b style="color:var(--heat)">┅</b> 설정 <b style="color:var(--co2)">━</b> 기판 <b style="color:var(--ok)">━</b> 정밀 스테이지</span></h2><div class="fig"><svg id="chT"></svg></div></section>
+    <section class="panel"><h2>본딩 하중 <span><b style="color:var(--co2)">━</b> 측정 <b style="color:var(--mute)">┅</b> 설정 <b style="color:var(--bad)">┅</b> 상한 60 N</span></h2><div class="fig"><svg id="chF"></svg></div></section>
+    <section class="panel">
+      <h2>고장 주입 <span>인터락 시험</span></h2>
+      <label class="tog"><input type="checkbox" id="fTc">툴 열전대 단선 (1372 °C 포화값)</label>
+      <label class="tog"><input type="checkbox" id="fOl">가압 중 이물 간섭 (+15 N)</label>
+      <label class="tog"><input type="checkbox" id="fVac">진공 누설 (다이 낙하)</label>
+      <label class="tog"><input type="checkbox" id="fHt">기판 히터/SSR 고장</label>
+      <h2 style="margin-top:8px">설계 비교 <span>끄면 v1 방식</span></h2>
+      <label class="tog"><input type="checkbox" id="oAw" checked>PID 안티와인드업</label>
+      <label class="tog"><input type="checkbox" id="oFf" checked>툴 승온 피드포워드</label>
+      <label class="tog"><input type="checkbox" id="oSp" checked>컴플라이언스 스프링 (끄면 200 N/mm 직결)</label>
+    </section>
+    <section class="panel"><h2>인터락 10종 <span>빨간불 = 래치된 원인</span></h2><div class="ilk" id="ilk"></div>
+      <h2 style="margin-top:12px">데이터 <span>최근 120 s, 0.1 s 간격</span></h2>
+      <div class="g2"><button class="btn" id="copyCsv">CSV 복사</button><button class="btn" id="clearLog">로그 지우기</button></div></section>
+    <section class="panel"><h2>이벤트 로그</h2><ul class="log" id="log"></ul></section>
+  </div>
+</main>
+<div class="toast" id="toast" aria-live="polite"></div>
+<!--THREE-->
+<script>
+{
+const $=id=>document.getElementById(id);
+const S=['IDLE','PREHEAT','DISPENSE','ALIGN','PICKUP','APPROACH','PRESS','DWELL','RELEASE','COOL','DONE','FAULT'];
+const FN=[['ESTOP','비상정지'],['DOOR','도어 열림'],['TC_OPEN','열전대 단선'],['OVER_TEMP','과온 430 °C'],['OVERLOAD','과부하 60 N'],['VACUUM_LOST','진공 상실'],['HEAT_TIMEOUT','승온 시간 초과'],['CONTACT_TIMEOUT','접촉 미검출'],['WATCHDOG','통신 워치독'],['STAGE_HOT','정밀 스테이지 45 °C']];
+const F={};FN.forEach((f,i)=>F[f[0]]=1<<i);
+const DT=0.01,clamp=(v,a,b)=>v<a?a:v>b?b:v;
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const gauss=()=>{const u=rnd()||1e-9,v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*v)};
+const opt={aw:true,ff:true,spring:true};
+class Pid{constructor(kp,ki,kd,lo,hi,tau=0.5){Object.assign(this,{kp,ki,kd,lo,hi,tau});this.reset()}
+ reset(){this.i=0;this.d=0;this.first=true;this.prev=0}
+ update(sp,pv,ff=0){const e=sp-pv;if(this.first){this.prev=pv;this.first=false}
+  const dr=-(pv-this.prev)/DT;this.d+=(dr-this.d)*DT/(this.tau+DT);this.prev=pv;
+  const uu=ff+this.kp*e+this.i+this.kd*this.d,u=clamp(uu,this.lo,this.hi);
+  const sat=u!==uu&&((uu>u&&e>0)||(uu<u&&e<0));if(!opt.aw||!sat)this.i+=this.ki*e*DT;return u}}
+// ---------- firmware port (firmware/core/bonder_core.cpp) ----------
+const R={stage:150,tool:400,ramp:20,force:50,fr:1,dwell:16,disp:.8,cool:150};
+const L={tmax:430,tcmin:-20,tcmax:600,fmax:60,body:45,vac:40,heat:240,contact:15,cn:.5,wd:1};
+const C={st:'IDLE',f:0,t:0,noHost:0,fsp:0,tsp:25,tprev:25,picked:false,sp:new Pid(12,.05,20,0,300),tp:new Pid(6,.5,.3,0,150),fp:new Pid(.8,2,0,-8,8)};
+const P={Ts:25,Tp:25,Tb:25,Tt:25,z:-40,v:0,vac:0,dieTool:false,die:'tray',glue:0,broken:false,extra:0};
+const IN={estop:false};
+const M={mode:'auto',vac:false,heat:false,disp:0,z:40,x:0,y:0,th:0,sp:new Pid(12,.05,20,0,300),tp:new Pid(6,.5,.3,0,150)};
+let stepT={};
+let T=0,running=true,alignOk=false,okT=0,autoOn=false,autoT=0;
+const A={dx:0,dy:0,dt:0,mx:0,my:0,mt:0};const SEP=600;
+const idle=()=>C.st==='IDLE'||C.st==='DONE';
+function enter(s){if(s!==C.st)logE(`${C.st} → ${s}`,s==='FAULT');if(s==='FAULT')stepT.last=C.st;C.st=s;C.t=0;if(s==='PRESS')C.fp.reset();
+ if(s==='APPROACH'&&P.z<-1)P.z=-1;
+ if(s==='ALIGN'){A.dx=(rnd()<.5?-1:1)*(8+22*rnd());A.dy=(rnd()<.5?-1:1)*(8+22*rnd());A.dt=(rnd()-.5)*.2;autoOn=false}
+ if(s==='DONE')toast('본딩 완료: 하중·온도 프로파일을 그래프에서 확인하세요');
+ if(s==='FAULT')toast('FAULT: '+FN.filter(x=>C.f&F[x[0]]).map(x=>x[1]).join(', '),true)}
+function start(){if(!idle())return;if(M.mode==='manual')setMode('auto');C.f=0;C.picked=false;C.sp.reset();C.tp.reset();C.fp.reset();C.tsp=C.tprev=R.stage;
+ P.die='tray';P.glue=0;P.dieTool=false;M.vac=M.heat=false;syncMan();logE('START 명령');enter('PREHEAT')}
+function abort(){if(!idle()&&C.st!=='FAULT'){logE('ABORT 명령');enter('COOL')}}
+function resetF(){if(C.st!=='FAULT')return;if(C.f&(F.ESTOP|F.DOOR|F.TC_OPEN|F.STAGE_HOT)){logE('RESET 거부: 원인이 남아 있음',true);toast('RESET 거부: 원인을 먼저 해제하세요',true);return}C.f=0;logE('RESET 명령');enter('IDLE')}
+function ilk(i){let f=0;const id=idle();if(i.estop)f|=F.ESTOP;if(i.door&&!id)f|=F.DOOR;
+ const bad=t=>t<L.tcmin||t>L.tcmax||t!==t;if(bad(i.Ts)||bad(i.Tt))f|=F.TC_OPEN;else if(i.Ts>L.tmax||i.Tt>L.tmax)f|=F.OVER_TEMP;
+ if(i.F>L.fmax)f|=F.OVERLOAD;if(i.Tb>L.body)f|=F.STAGE_HOT;if(C.picked&&C.st==='APPROACH'&&i.vac<L.vac)f|=F.VACUUM_LOST;
+ if(C.noHost>L.wd&&!id)f|=F.WATCHDOG;return f}
+function safe(o,i){Object.assign(o,{sw:0,tw:0,disp:false,air:true,vac:false,zv:(i.F>.2&&!i.estop)?-1:0})}
+function ctl(i){const o={sw:0,tw:0,zv:0,vac:false,disp:false,air:false};C.t+=DT;C.noHost=i.host?0:C.noHost+DT;
+ const f=ilk(i),live=F.ESTOP|F.DOOR|F.TC_OPEN|F.STAGE_HOT;
+ if(C.st==='FAULT'){C.f=(C.f&~live)|(f&live);safe(o,i);return o}
+ if(f&&C.st!=='IDLE'&&C.st!=='DONE'){C.f|=f;logE('인터락: '+FN.filter(x=>f&F[x[0]]).map(x=>x[1]).join(', '),true);enter('FAULT');safe(o,i);return o}
+ if(!['IDLE','DONE','COOL'].includes(C.st)){o.sw=C.sp.update(R.stage,i.Ts,.078*(R.stage-25));
+  const ramp=(C.tsp-C.tprev)/DT;C.tprev=C.tsp;o.tw=C.tp.update(C.tsp,i.Tt,opt.ff?5.9*ramp+.075*(C.tsp-25):0)}
+ let zff=0;const fm=i.F;
+ switch(C.st){
+ case 'PREHEAT':C.tsp=R.stage;if(Math.abs(i.Ts-R.stage)<2&&Math.abs(i.Tt-C.tsp)<2&&C.t>1)enter('DISPENSE');else if(C.t>L.heat){C.f|=F.HEAT_TIMEOUT;logE('승온 시간 초과',true);enter('FAULT')}break;
+ case 'DISPENSE':o.disp=C.t<R.disp;if(C.t>=R.disp+.5)enter('ALIGN');break;
+ case 'ALIGN':if(i.align)enter('PICKUP');break;
+ case 'PICKUP':o.vac=true;if(i.vac>=L.vac&&C.t>.3){C.picked=true;enter('APPROACH')}else if(C.t>3){C.f|=F.VACUUM_LOST;logE('픽업 실패: 진공 미형성',true);enter('FAULT')}break;
+ case 'APPROACH':o.vac=true;o.zv=.2;if(fm>L.cn)enter('PRESS');else if(C.t>L.contact){C.f|=F.CONTACT_TIMEOUT;enter('FAULT')}break;
+ case 'PRESS':case 'DWELL':{const k=9.52;
+  if(C.st==='PRESS'){C.fsp=R.force*clamp(C.t/R.fr,0,1);zff=C.t<R.fr?(R.force/R.fr)/k:0;if(C.t>=R.fr+.3)enter('DWELL')}
+  else{C.fsp=R.force;C.tsp=clamp(R.stage+R.ramp*C.t,0,R.tool);if(C.t>=R.dwell)enter('RELEASE')}
+  o.zv=C.fp.update(C.fsp,fm,zff);break}
+ case 'RELEASE':C.fsp=R.force*clamp(1-C.t,0,1);o.zv=C.fp.update(C.fsp,fm,C.t<1?-R.force/9.52:-1);C.tsp=R.cool;if(C.t>1&&fm<.2)enter('COOL');break;
+ case 'COOL':o.air=true;o.zv=C.t<2?-2:0;if(i.Tt<=R.cool&&C.t>2){enter('DONE');logE('본딩 완료')}break}
+ // host-side manual mode (IDLE/DONE only)
+ if(idle()&&M.mode==='manual'){o.vac=M.vac;o.disp=M.disp>0;
+  if(M.heat){o.sw=M.sp.update(R.stage,i.Ts,.078*(R.stage-25));o.tw=M.tp.update(R.stage,i.Tt,.075*(R.stage-25))}
+  o.zv=clamp((-M.z-P.z)*8,-25,25)}
+ else if(idle())o.zv=clamp((-40-P.z)*3,-25,25);
+ return o}
+// ---------- plant (firmware/test/sim_host.cpp) ----------
+const rad=(e,a,t,ta=25)=>e*5.670374e-8*a*((t+273.15)**4-(ta+273.15)**4);
+function plant(o,dt){const Ps=P.broken?0:o.sw,Pt=o.tw;
+ const ql=10*.0032*(P.Ts-25)+rad(.3,.0032,P.Ts),qd=.01257*(P.Ts-P.Tp)+rad(.1,.0016,P.Ts,P.Tp);
+ const qpa=1.2*(P.Tp-25),qps=.6*(P.Tp-P.Tb),qsa=.48*(P.Tb-25);
+ P.Ts+=dt*(Ps-ql-qd)/63.2;P.Tp+=dt*(qd-qpa-qps)/79.4;P.Tb+=dt*(qps-qsa)/1080;
+ const h=o.air?180:10,At=.0007;P.Tt+=dt*(Pt-(h*At*(P.Tt-25)+rad(.3,At,P.Tt)+.05*(P.Tt-25)))/5.925;
+ P.v+=(o.zv-P.v)*dt/.005;P.z+=P.v*dt;
+ const tg=(o.vac&&P.dieTool)?70:(o.vac?8:0);P.vac+=(tg-P.vac)*dt/.1}
+const pen=()=>P.z+17.3e-6*15*(P.Tt-150);
+function force(){const p=pen(),k=opt.spring?9.524:200,rp=.01*Math.sin(6.2832*12*T)+.006*Math.sin(6.2832*3.3*T+1);return p>0?Math.max(k*(p+rp),0)+P.extra:0}
+let O={sw:0,tw:0,zv:0,vac:false,disp:false,air:false},Fm=0;
+function measure(){const s=.03,th=A.dt*Math.PI/180;const o1=[A.dx+gauss()*s,A.dy-th*SEP/2+gauss()*s],o2=[A.dx+gauss()*s,A.dy+th*SEP/2+gauss()*s];
+ A.mx=(o1[0]+o2[0])/2;A.my=(o1[1]+o2[1])/2;A.mt=Math.atan2(o2[1]-o1[1],SEP)*180/Math.PI}
+function step(){
+ const tc=$('fTc').checked,ol=$('fOl').checked,vl=$('fVac').checked;P.broken=$('fHt').checked;
+ P.extra=(ol&&C.st==='DWELL'&&pen()>0)?15:0;
+ if(vl&&P.dieTool){P.dieTool=false;P.die='drop';logE('다이 낙하',true)}
+ const pickNow=(C.st==='PICKUP'&&O.vac)||(M.mode==='manual'&&idle()&&O.vac&&P.die==='tray'&&-P.z<3);
+ if(pickNow&&!vl&&!P.dieTool&&P.die!=='bonded'){P.dieTool=true;P.die='tool'}
+ if(C.st==='ALIGN'){if(Math.round(T*100)%10===0)measure();
+  if(autoOn){autoT+=DT;if(autoT>=.5){autoT=0;const e=1+gauss()*.03;A.dx-=A.mx*e+(rnd()-.5)*.1;A.dy-=A.my*e+(rnd()-.5)*.1;A.dt-=A.mt*e+(rnd()-.5)*.001;logE(`비전 보정 ΔX ${A.mx.toFixed(2)} ΔY ${A.my.toFixed(2)} µm`)}}
+  const good=Math.abs(A.mx)<1&&Math.abs(A.my)<1&&Math.abs(A.mt)<.01;okT=good?okT+DT:0;alignOk=okT>=.3;if(alignOk){autoOn=false;logE('ALIGN_OK 송신')}}
+ else alignOk=false;
+ if(M.disp>0)M.disp-=DT;
+ Fm=force();
+ const i={Ts:P.Ts+.3*gauss(),Tt:tc?1372:P.Tt+.3*gauss(),Tb:P.Tb,F:Fm+.08*gauss(),vac:P.vac,estop:IN.estop,door:$('door').checked,host:!$('host').checked,align:alignOk};
+ const prev=C.st;O=ctl(i);
+ if(O.disp)P.glue=Math.min(1.4,P.glue+DT/Math.max(R.disp,.5));
+ if(prev==='RELEASE'&&C.st==='COOL'&&P.die==='tool'){P.die='bonded';P.dieTool=false}
+ if(M.mode==='manual'&&idle()&&!O.vac&&P.die==='tool'){P.die=pen()>-.2?'bonded':'drop';P.dieTool=false;logE(P.die==='bonded'?'수동 본딩: 다이 안착':'진공 OFF: 다이 낙하',P.die==='drop')}
+ for(let j=0;j<10;j++)plant(O,.001);T+=DT}
+// ---------- history / log / toast ----------
+const H=[];let hT=0;
+function rec(){H.push([T,P.Tt,C.tsp,P.Ts,Fm,C.fsp,P.Tb]);while(H.length&&H[0][0]<T-120)H.shift()}
+const logEl=$('log');
+function logE(m,e){const li=document.createElement('li');if(e)li.className='e';const b=document.createElement('b');b.textContent=T.toFixed(1)+' s';li.append(b,m);logEl.prepend(li);while(logEl.children.length>120)logEl.lastChild.remove()}
+function toast(m,e){const d=document.createElement('div');if(e)d.className='e';d.textContent=m;$('toast').append(d);setTimeout(()=>d.remove(),4200)}
+// ---------- recipe ----------
+const RD=[['stage','기판 예열',100,200,1,'°C'],['tool','툴 온도',200,420,5,'°C'],['force','본딩 하중',10,58,1,'N'],['dwell','가압 유지',6,30,1,'s'],['disp','도포 시간',.2,2,.1,'s']];
+try{const sv=JSON.parse(localStorage.getItem('db2-recipe')||'null');if(sv)RD.forEach(r=>{if(typeof sv[r[0]]==='number')R[r[0]]=clamp(sv[r[0]],r[2],r[3])})}catch(e){}
+R.cool=Math.min(150,R.stage);
+$('rcp').innerHTML=RD.map(r=>`<div class="sl"><label for="r_${r[0]}">${r[1]}</label><input type="range" id="r_${r[0]}" min="${r[2]}" max="${r[3]}" step="${r[4]}" value="${R[r[0]]}"><output id="o_${r[0]}" class="num">${R[r[0]]} ${r[5]}</output></div>`).join('');
+const saveR=()=>{try{localStorage.setItem('db2-recipe',JSON.stringify(R))}catch(e){}};
+const showR=()=>RD.forEach(r=>{$('r_'+r[0]).value=R[r[0]];$('o_'+r[0]).textContent=R[r[0]]+' '+r[5]});
+RD.forEach(r=>$('r_'+r[0]).addEventListener('input',e=>{R[r[0]]=+e.target.value;R.cool=Math.min(150,R.stage);$('o_'+r[0]).textContent=R[r[0]]+' '+r[5];saveR()}));
+const PRE={ag:{stage:150,tool:400,force:50,dwell:16,disp:.8},ep:{stage:120,tool:150,force:20,dwell:8,disp:1.2}};
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{if(!idle())return;Object.assign(R,PRE[b.dataset.p]);R.cool=Math.min(150,R.stage);showR();saveR();logE('레시피 프리셋: '+b.textContent)}));
+// ---------- step cards / gauges / interlocks ----------
+const STEPS=[['PREHEAT','예열','기판·툴 150 °C'],['DISPENSE','도포','시린지 토출'],['ALIGN','XYθ 정렬','비전 ±1 µm'],['PICKUP','진공 흡착','다이 픽업'],['APPROACH','Z 접근','0.2 mm/s'],['PRESS','가압','1 s 램프'],['DWELL','유지·가열','툴 펄스 가열'],['RELEASE','이형','하중 해제'],['COOL','냉각','에어·후퇴']];
+$('steps').innerHTML=STEPS.map(s=>`<div class="st" id="c_${s[0]}"><b>${s[1]}</b><small id="cs_${s[0]}">${s[2]}</small><div class="pb"><i id="cp_${s[0]}"></i></div></div>`).join('');
+$('ilk').innerHTML=FN.map(f=>`<span id="i_${f[0]}">${f[1]}</span>`).join('');
+const GG=[['gTt','툴 온도','heat'],['gTs','기판 히터','heat'],['gF','본딩 하중','co'],['gZ','Z 높이','co'],['gV','진공','co'],['gTb','정밀 스테이지','ok'],['gWs','기판 히터 출력','heat'],['gWt','툴 히터 출력','heat']];
+$('gg').innerHTML=GG.map(g=>`<div><small>${g[1]}</small><b id="${g[0]}">–</b><div class="bar"><i id="${g[0]}b" style="background:var(--${g[2]==='co'?'co2':g[2]})"></i></div></div>`).join('');
+function progress(s){switch(s){case 'PREHEAT':return clamp((P.Ts-25)/(R.stage-25),0,1);case 'DISPENSE':return clamp(C.t/(R.disp+.5),0,1);
+ case 'ALIGN':return clamp(1-Math.max(Math.abs(A.mx),Math.abs(A.my))/40,0,1);case 'PICKUP':return clamp(P.vac/70,0,1);case 'APPROACH':return clamp(1+P.z,0,1);
+ case 'PRESS':return clamp(C.t/(R.fr+.3),0,1);case 'DWELL':return clamp(C.t/R.dwell,0,1);case 'RELEASE':return clamp(C.t,0,1);case 'COOL':return clamp((R.tool-P.Tt)/(R.tool-R.cool),0,1)}return 0}
+// ---------- manual controls ----------
+function setMode(m){if(m==='manual'&&!idle()){toast('수동 조작은 IDLE 또는 DONE에서만 가능합니다',true);return}
+ M.mode=m;$('mAuto').classList.toggle('on',m==='auto');$('mMan').classList.toggle('on',m==='manual');if(m==='auto'){M.vac=M.heat=false;M.z=40;syncMan()}else{M.z=Math.round(-P.z*20)/20;syncMan()}logE(m==='auto'?'자동 공정 모드':'수동 조작 모드')}
+function syncMan(){$('jZ').value=M.z;$('oZ').textContent=M.z.toFixed(2)+' mm';$('mVac').classList.toggle('on',M.vac);$('mVac').setAttribute('aria-pressed',M.vac);$('mHeat').classList.toggle('on',M.heat);$('mHeat').setAttribute('aria-pressed',M.heat)}
+$('mAuto').onclick=()=>setMode('auto');$('mMan').onclick=()=>setMode('manual');
+[['jX','oX','x',' mm',2],['jY','oY','y',' mm',2],['jT','oT','th','°',2]].forEach(([id,o,k,u,d])=>$(id).addEventListener('input',e=>{M[k]=+e.target.value;$(o).textContent=M[k].toFixed(d)+u}));
+$('jZ').addEventListener('input',e=>{M.z=+e.target.value;syncMan()});
+$('zUp').onclick=()=>{M.z=clamp(M.z+.05,-6,60);syncMan()};$('zDn').onclick=()=>{M.z=clamp(M.z-.05,-6,60);syncMan()};
+$('zTouch').onclick=()=>{M.z=P.dieTool?-0.05:0.5;syncMan()};
+$('mVac').onclick=()=>{M.vac=!M.vac;syncMan();logE('수동 진공 '+(M.vac?'ON':'OFF'))};
+$('mHeat').onclick=()=>{M.heat=!M.heat;M.sp.reset();M.tp.reset();syncMan();logE('수동 예열 '+(M.heat?'ON':'OFF'))};
+$('mDisp').onclick=()=>{M.disp=.5;logE('수동 토출 0.5 s')};
+// ---------- run controls ----------
+$('start').onclick=start;$('abort').onclick=abort;$('reset').onclick=resetF;
+function estop(){IN.estop=!IN.estop;$('estop').classList.toggle('on',IN.estop);$('estop').setAttribute('aria-pressed',IN.estop);$('estop').textContent=IN.estop?'해제':'E-STOP';logE(IN.estop?'E-STOP 눌림':'E-STOP 해제',IN.estop)}
+$('estop').onclick=estop;
+$('pause').onclick=()=>{running=!running;$('pause').textContent=running?'일시정지':'계속'};
+$('autoA').onclick=()=>{if(C.st==='ALIGN'){autoOn=true;autoT=.5}};
+['oAw','oFf','oSp'].forEach(id=>$(id).addEventListener('change',()=>{opt.aw=$('oAw').checked;opt.ff=$('oFf').checked;opt.spring=$('oSp').checked;logE('설계 옵션 변경')}));
+$('door').addEventListener('change',e=>logE(e.target.checked?'도어 열림':'도어 닫힘'));
+function jog(k){if(C.st!=='ALIGN')return;const s=+$('step').value,ts=s===10?.05:s===1?.01:.002,e=1+gauss()*.02;
+ if(k==='x+')A.dx+=s*e;if(k==='x-')A.dx-=s*e;if(k==='y+')A.dy+=s*e;if(k==='y-')A.dy-=s*e;if(k==='t+')A.dt+=ts*e;if(k==='t-')A.dt-=ts*e;measure()}
+document.querySelectorAll('[data-j]').forEach(b=>b.addEventListener('click',()=>jog(b.dataset.j)));
+addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();if(!IN.estop)estop();return}
+ if(['INPUT','SELECT','BUTTON'].includes(e.target.tagName)&&e.key!=='['&&e.key!==']')return;
+ const m={ArrowLeft:'x-',ArrowRight:'x+',ArrowUp:'y-',ArrowDown:'y+','[':'t-',']':'t+'}[e.key];if(m&&C.st==='ALIGN'){e.preventDefault();jog(m)}});
+$('copyCsv').onclick=async()=>{const t='t_s,tool_C,tool_sp_C,stage_C,force_N,force_sp_N,stage_body_C\n'+H.map(r=>r.map(v=>v.toFixed(3)).join(',')).join('\n');
+ try{await navigator.clipboard.writeText(t);toast(`CSV ${H.length}행을 클립보드에 복사했습니다`)}catch(e){toast('클립보드 복사가 허용되지 않았습니다',true)}};
+$('clearLog').onclick=()=>{logEl.innerHTML=''};
+// ---------- camera view ----------
+const cv=$('cam'),cx=cv.getContext('2d');
+function drawCam(){const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;if(!r.width)return;if(cv.width!==Math.round(r.width*dpr)){cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr)}
+ const W=cv.width,Hh=cv.height,span=+$('zoom').value,half=W/2,sc=Math.min(half,Hh)/span,act=C.st==='ALIGN',th=A.dt*Math.PI/180;cx.fillStyle='#0c1016';cx.fillRect(0,0,W,Hh);
+ [-1,1].forEach((sg,k)=>{const ox=k*half+half/2,oy=Hh/2;cx.save();cx.beginPath();cx.rect(k*half,0,half,Hh);cx.clip();
+  cx.strokeStyle='#ffffff14';cx.lineWidth=1;const gs=span>60?20:span>20?5:2;for(let u=-span;u<=span;u+=gs){cx.beginPath();cx.moveTo(ox+u*sc,0);cx.lineTo(ox+u*sc,Hh);cx.moveTo(k*half,oy+u*sc);cx.lineTo(k*half+half,oy+u*sc);cx.stroke()}
+  cx.fillStyle='#cfd6e4';const a=30*sc,w=4*sc;cx.fillRect(ox-a,oy-w/2,2*a,w);cx.fillRect(ox-w/2,oy-a,w,2*a);
+  cx.strokeStyle='#0f9d58';cx.setLineDash([4,4]);cx.beginPath();cx.arc(ox,oy,Math.max(sc,2),0,6.2832);cx.stroke();cx.setLineDash([]);
+  if(act){const mx=ox+A.dx*sc,my=oy+(A.dy+th*sg*SEP/2)*sc,q=8*sc;cx.strokeStyle='#7d97ff';cx.lineWidth=Math.max(2*sc,1.5);cx.strokeRect(mx-q,my-q,2*q,2*q)}
+  cx.restore();cx.fillStyle='#9aa4bb';cx.font=`${12*dpr}px "Noto Sans KR",sans-serif`;cx.fillText(k?'마크 R (+300 µm)':'마크 L (−300 µm)',k*half+8*dpr,16*dpr)});
+ cx.fillStyle='#ffffff30';cx.fillRect(half-1,0,2,Hh);const bar=span>60?20:span>20?10:2;cx.fillStyle='#cfd6e4';cx.fillRect(W-12*dpr-bar*sc,Hh-14*dpr,bar*sc,3*dpr);cx.font=`${12*dpr}px sans-serif`;cx.fillText(bar+' µm',W-12*dpr-bar*sc,Hh-20*dpr);
+ if(!act){cx.fillStyle='#9aa4bb';cx.font=`${13*dpr}px "Noto Sans KR",sans-serif`;cx.fillText('ALIGN 단계에서 다이 마크가 표시됩니다',10*dpr,Hh-12*dpr)}
+ [['mx',A.mx,1,2,' µm'],['my',A.my,1,2,' µm'],['mt',A.mt,.01,3,'°']].forEach(([id,v,lim,d,u])=>{const el=$(id);el.textContent=act?v.toFixed(d)+u:'–';el.className=act?(Math.abs(v)<lim?'ok':'ng'):''})}
+// ---------- charts ----------
+function chart(el,series,ymax,lim){const W=el.clientWidth,Hc=el.clientHeight;if(!W)return;const m={l:36,r:10,t:8,b:22},w=W-m.l-m.r,h=Hc-m.t-m.b;
+ const t1=Math.max(T,120),t0=t1-120,X=t=>m.l+(t-t0)/120*w,Y=v=>m.t+h-clamp(v,0,ymax)/ymax*h;let s='';const st=ymax>100?100:10;
+ for(let v=0;v<=ymax;v+=st)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+ for(let t=Math.ceil(t0/20)*20;t<=t1;t+=20)if(W>=520||t%40===0)s+=`<text x="${X(t)}" y="${Hc-6}" text-anchor="middle">${t}s</text>`;
+ if(lim)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--bad)" stroke-dasharray="5 4"/>`;
+ series.forEach(([i,col,dash])=>{if(!H.length)return;s+=`<polyline points="${H.map(p=>X(p[0]).toFixed(1)+','+Y(p[i]).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="${dash?1.5:2.2}" ${dash?'stroke-dasharray="5 4"':''}/>`});el.innerHTML=s}
+// ---------- 3D twin ----------
+const heatRGB=t=>{const k=clamp((t-25)/375,0,1),a=[150,155,165],b=[232,150,40],c=[225,40,40];return k<.5?a.map((v,i)=>v+(b[i]-v)*k*2):b.map((v,i)=>v+(c[i]-v)*(k-.5)*2)};
+const PARTS={
+ frame:['알루미늄 프레임 4040','400×400×500 mm 박스형, 중간 보강 링','m','MISUMI LCF8-4040 (실물 CAD)'],
+ plate:['상판 브래킷','Z축 지지판, 알루미늄 가공품','a','가정 부품: 조건(강성·치수)을 만족하는 판재'],
+ motor:['NEMA17 스테핑 모터','TMC2209 1/16 마이크로스텝','n','v2 신규 (v1은 LV-143 수동 Z 스테이지)'],
+ column:['Z 리니어 가이드 + 볼스크루','리드 1 mm → 0.3125 µm/step','n','v2 신규 (BOM 사양 명시)'],
+ carriage:['Z 캐리지','헤드 장착 블록','n','v2 신규'],
+ spring:['컴플라이언스 스프링','10 N/mm, 직렬 강성 9.52 N/mm','n','v2 신규: 힘 분해능 3 mN/step'],
+ loadcell:['로드셀','UMM1 + NAU7802 24 bit 320 SPS','m','MISUMI UMM1 (실물 CAD)'],
+ tool:['펄스 히터 본딩 툴','10×10×15 mm, 150 W, 진공 흡착 팁','n','v2 신규 (v1 진공 패드 VPMB10WN-4J)'],
+ camera:['머신비전 카메라','Basler ace 2 + 2× 텔레센트릭 렌즈','a','가정 부품: 외형 치수 기준 모델링'],
+ light:['동축 링 조명','마크 대비 확보','a','가정 부품'],
+ arm:['카메라 지지 암','FXGA 암','m','MISUMI FXGA (실물 CAD)'],
+ disp:['시린지 디스펜서','시간 기반 토출, 0.2~2 s','a','가정 부품: 실물 CAD 없음, 시린지 외형으로 모델링'],
+ heater:['히터 블록','SUS304 40×40×10 mm + 150 W×2','n','v2 재설계 (v1 SUS316 60×60×20 + 100 W 가정 블록)'],
+ standoff:['ZrO₂ 스탠드오프','φ4×10 mm 4점 지지, 하향 전도 0.013 W/K','n','v2 신규'],
+ cool:['공랭 냉각판','Al 70×70×6 mm + 소형 팬','n','v2 신규: 정밀 스테이지 26.8 °C 유지'],
+ theta:['θ 회전 스테이지','RTRS80-R','m','MISUMI RTRS80-R (실물 CAD)'],
+ xy:['XY 정밀 스테이지','허용하중 117.6 N (50 N 압착 대응)','m','MISUMI E-XYPBG90 (실물 CAD)'],
+ base:['베이스 플레이트','스테이지 고정판','a','가정 부품'],
+ sub:['기판','공정 대상','a','공정 모델'],die:['반도체 다이','10×10 mm','a','공정 모델'],tray:['다이 공급 트레이','젤팩 트레이','a','가정 부품'],
+ glass:['아크릴 커버','보이는 공정 + 안전 차폐','a','v1 도면에서 생략 → v2 명세'],
+ door:['전면 도어','열면 DOOR 인터락 (공정 중)','n','v2 신규: 도어 스위치'],
+ box:['제어함 + 터치 HMI','ESP32-S3, SSR, 전원','n','v2 신규'],
+ estop:['비상정지 버튼','클릭하면 E-STOP 토글','n','v2 신규: 하드웨어 2중 차단'],
+ lamp:['상태 표시등','빨강 FAULT · 노랑 운전 · 초록 대기','n','v2 신규'],
+ feet:['레벨링 마운트','수평 조정','m','MISUMI 레벨링 부품']};
+let G=null;
+function build3D(){if(!window.THREE)return null;const T3=THREE;let rd;
+ try{rd=new T3.WebGLRenderer({canvas:$('gl'),antialias:true,alpha:true})}catch(e){return null}
+ rd.setPixelRatio(Math.min(devicePixelRatio||1,2));rd.outputEncoding=T3.sRGBEncoding;rd.shadowMap.enabled=true;rd.shadowMap.type=T3.PCFSoftShadowMap;
+ const sc=new T3.Scene(),cam=new T3.PerspectiveCamera(32,1,.05,100);
+ sc.add(new T3.HemisphereLight(0xffffff,0x8090a8,.75));const dl=new T3.DirectionalLight(0xffffff,.85);dl.position.set(4,9,6);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);
+ Object.assign(dl.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:1,far:25});dl.shadow.bias=-.0005;sc.add(dl);const fl=new T3.DirectionalLight(0xdde6ff,.3);fl.position.set(-5,3,-4);sc.add(fl);
+ const pick=[];
+ const mat=(c,o={})=>new T3.MeshStandardMaterial(Object.assign({color:c,metalness:.25,roughness:.55},o));
+ const add=(geo,m,x,y,z,part,par=sc)=>{const me=new T3.Mesh(geo,m);me.position.set(x,y,z);me.castShadow=true;me.receiveShadow=true;if(part){me.userData.part=part;pick.push(me)}par.add(me);return me};
+ const box=(w,h,d,m,x,y,z,part,par)=>add(new T3.BoxGeometry(w,h,d),m,x,y,z,part,par);
+ const cyl=(r,h,m,x,y,z,part,par,seg=32)=>add(new T3.CylinderGeometry(r,r,h,seg),m,x,y,z,part,par);
+ // floor
+ const fm=new T3.Mesh(new T3.PlaneGeometry(30,30),new T3.ShadowMaterial({opacity:.18}));fm.rotation.x=-Math.PI/2;fm.receiveShadow=true;sc.add(fm);
+ const grid=new T3.GridHelper(12,24,0x9aa4bb,0xc5ccda);grid.material.opacity=.35;grid.material.transparent=true;sc.add(grid);
+ // 4040 profiles with slot texture
+ const slot=(vert)=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#c9ced8';g.fillRect(0,0,64,64);g.fillStyle='#8c93a3';if(vert)g.fillRect(26,0,12,64);else g.fillRect(0,26,64,12);g.fillStyle='#e6e9ef';if(vert){g.fillRect(4,0,4,64);g.fillRect(56,0,4,64)}else{g.fillRect(0,4,64,4);g.fillRect(0,56,64,4)}const t=new T3.CanvasTexture(c);t.encoding=T3.sRGBEncoding;return t};
+ const mV=mat(0xffffff,{map:slot(1),metalness:.55,roughness:.35}),mH=mat(0xffffff,{map:slot(0),metalness:.55,roughness:.35}),mE=mat(0x9aa0ad,{metalness:.5,roughness:.4});
+ const prof=(ax,len,x,y,z)=>{const s=.4,g=ax==='x'?new T3.BoxGeometry(len,s,s):ax==='y'?new T3.BoxGeometry(s,len,s):new T3.BoxGeometry(s,s,len);
+  const ms=ax==='x'?[mE,mE,mH,mH,mH,mH]:ax==='y'?[mV,mV,mE,mE,mV,mV]:[mH,mH,mV,mV,mE,mE];return add(g,ms,x,y,z,'frame')};
+ const fx=1.8,fz=1.8;[[-fx,-fz],[fx,-fz],[-fx,fz],[fx,fz]].forEach(([x,z])=>{prof('y',5,x,2.5,z);cyl(.12,.1,mat(0x30343c),x,-.0,z,'feet')});
+ [.2,3.0,4.8].forEach(y=>{prof('x',3.2,0,y,-fz);prof('x',3.2,0,y,fz);prof('z',3.2,-fx,y,0);prof('z',3.2,fx,y,0)});
+ prof('z',3.2,-.45,4.8,0);prof('z',3.2,.45,4.8,0);
+ // top plate + Z axis
+ box(1.5,.06,3.9,mat(0x7d8189,{metalness:.5}),0,5.03,0,'plate');
+ box(.42,.42,.42,mat(0x2b2f37,{metalness:.4}),0,5.27,-.35,'motor');cyl(.05,.1,mat(0x9aa0ad),0,5.53,-.35,'motor');
+ box(.5,2.6,.22,mat(0x6f7480,{metalness:.5,roughness:.35}),0,3.7,-.45,'column');
+ cyl(.03,2.4,mat(0xd0d4dc,{metalness:.9,roughness:.2}),0,3.75,-.3,'column');
+ const head=new T3.Group();sc.add(head);
+ const carriage=box(.56,.3,.3,mat(0x1240e0,{metalness:.3}),0,.85,-.2,'carriage',head);box(.36,.06,.36,mat(0x1240e0),0,.72,0,'carriage',head);
+ class Hx extends T3.Curve{getPoint(t,tg=new T3.Vector3()){const a=t*7*6.2832;return tg.set(Math.cos(a)*.08,t,Math.sin(a)*.08)}}
+ const spring=add(new T3.TubeGeometry(new Hx(),200,.012,8,false),mat(0x30343c,{metalness:.8,roughness:.3}),0,0,0,'spring',head);
+ const lc=cyl(.1,.12,mat(0xb8bec9,{metalness:.7,roughness:.3}),0,0,0,'loadcell',head);
+ const ins=box(.14,.05,.14,mat(0xf2efe6,{metalness:0,roughness:.9}),0,0,0,'tool',head);
+ const toolM=mat(0x9aa0ad,{metalness:.6,roughness:.35,emissive:0x000000});const tool=box(.1,.15,.1,toolM,0,0,0,'tool',head);
+ const dieM=mat(0x47526b,{metalness:.4,roughness:.3});const dieT=box(.1,.03,.1,dieM,0,0,0,'die',head);
+ const airM=new T3.MeshBasicMaterial({color:0x4fb3e8,transparent:true,opacity:0});const air=add(new T3.ConeGeometry(.12,.25,16,1,true),airM,0,0,0,null,head);air.castShadow=false;
+ // camera (side, looking down)
+ const camG=new T3.Group();camG.position.set(-.5,2.0,.05);camG.rotation.z=.35;sc.add(camG);
+ box(.3,.3,.3,mat(0x1d2027,{metalness:.3}),0,.55,0,'camera',camG);cyl(.11,.75,mat(0x15171c,{metalness:.4,roughness:.4}),0,.02,0,'camera',camG);
+ add(new T3.TorusGeometry(.12,.025,12,32),mat(0xffffff,{emissive:0xbcd4ff,emissiveIntensity:.6}),0,-.38,0,'light',camG).rotation.x=Math.PI/2;
+ box(.08,.08,1.3,mat(0x9aa0ad,{metalness:.6}),0,.55,-.65,'arm',camG);box(.08,1.4,.08,mat(0x9aa0ad,{metalness:.6}),0,1.2,-1.3,'arm',camG);
+ const cone=new T3.Mesh(new T3.ConeGeometry(.2,.42,24,1,true),new T3.MeshBasicMaterial({color:0x7d97ff,transparent:true,opacity:.0,side:T3.DoubleSide,depthWrite:false}));cone.position.set(0,-.6,0);camG.add(cone);
+ // dispenser
+ const dsp=new T3.Group();dsp.position.set(.25,1.72,.15);sc.add(dsp);const dspIn=new T3.Group();dsp.add(dspIn);const dspR=new T3.Group();dspR.rotation.z=-.6;dspIn.add(dspR);
+ cyl(.085,.6,mat(0xf4f6fa,{transparent:true,opacity:.75,roughness:.2}),0,.45,0,'disp',dspR);cyl(.06,.4,mat(0xd8c9a0),0,.37,0,'disp',dspR);
+ cyl(.1,.06,mat(0x1f6fe0),0,.78,0,'disp',dspR);cyl(.012,.3,mat(0xc0c6d0,{metalness:.9}),0,0,0,'disp',dspR);
+ box(.08,.08,1.1,mat(0x9aa0ad,{metalness:.6}),0,.6,-.6,'disp',dspR);
+ add(new T3.TubeGeometry(new T3.CatmullRomCurve3([new T3.Vector3(0,.81,0),new T3.Vector3(0,1.1,-.3),new T3.Vector3(.3,1.3,-1.2),new T3.Vector3(.9,1.2,-1.7)]),40,.02,8),mat(0x3fa0ff,{transparent:true,opacity:.8}),0,0,0,'disp',dspR);
+ // stage stack
+ box(2.6,.06,2.3,mat(0x3e8a8c,{metalness:.2,roughness:.4,transparent:true,opacity:.92}),0,.43,.1,'base');
+ const xyG=new T3.Group();sc.add(xyG);
+ box(.9,.2,.9,mat(0x8e949f,{metalness:.6,roughness:.35}),0,.56,0,'xy');
+ cyl(.05,.35,mat(0xbfc5cf,{metalness:.8}),.62,.56,0,'xy').rotation.z=Math.PI/2;
+ const xyU=box(.9,.2,.9,mat(0x9aa0ab,{metalness:.6,roughness:.35}),0,.76,0,'xy',xyG);cyl(.05,.35,mat(0xbfc5cf,{metalness:.8}),0,.76,.62,'xy',xyG).rotation.x=Math.PI/2;
+ const thG=new T3.Group();thG.position.set(0,0,0);xyG.add(thG);
+ cyl(.4,.14,mat(0x5d636e,{metalness:.6,roughness:.35}),0,.93,0,'theta',thG,48);cyl(.035,.3,mat(0xbfc5cf,{metalness:.8}),.5,.93,.2,'theta',thG).rotation.z=Math.PI/2;
+ const coolM=mat(0x7fb3d8,{metalness:.5,roughness:.3});box(.7,.06,.7,coolM,0,1.03,0,'cool',thG);for(let k=-3;k<=3;k++)box(.02,.04,.66,coolM,k*.09,.98,0,'cool',thG);
+ [[-.15,-.15],[.15,-.15],[-.15,.15],[.15,.15]].forEach(([x,z])=>cyl(.022,.1,mat(0xf5f3ea,{metalness:0,roughness:.8}),x,1.11,z,'standoff',thG,12));
+ const htM=mat(0xa7acb6,{metalness:.65,roughness:.3,emissive:0x000000});box(.4,.1,.4,htM,0,1.21,0,'heater',thG);
+ cyl(.03,.42,mat(0x8a5a3a),.0,1.21,.24,'heater',thG).rotation.z=Math.PI/2;cyl(.03,.42,mat(0x8a5a3a),.0,1.21,-.24,'heater',thG).rotation.z=Math.PI/2;
+ box(.3,.02,.3,mat(0x2f7d5b,{roughness:.6}),0,1.27,0,'sub',thG);
+ const glueM=mat(0xd9c99a,{roughness:.3,transparent:true,opacity:.9});const glue=add(new T3.CylinderGeometry(1,1,.012,24),glueM,0,1.286,0,'sub',thG);glue.scale.set(.001,1,.001);
+ const dieS=box(.1,.03,.1,dieM,0,1.295,0,'die',thG);
+ box(.36,.03,.26,mat(0x24324f),-.0,.88,.62,'tray');const dieTr=box(.1,.03,.1,dieM,0,.91,.62,'die');
+ // glass + door
+ const gm=new T3.MeshPhysicalMaterial({color:0xdfeaff,transparent:true,opacity:.07,roughness:.05,metalness:0,side:T3.DoubleSide,depthWrite:false});
+ const glass=new T3.Group();sc.add(glass);
+ [[0,2.5,-1.8,0],[-1.8,2.5,0,Math.PI/2],[1.8,2.5,0,Math.PI/2]].forEach(([x,y,z,r])=>{const g=add(new T3.PlaneGeometry(3.4,4.6),gm,x,y,z,'glass',glass);g.rotation.y=r;g.castShadow=false});
+ const doorG=new T3.Group();doorG.position.set(-1.6,2.5,1.82);glass.add(doorG);
+ const door=add(new T3.PlaneGeometry(3.2,4.4),gm,1.6,0,0,'door',doorG);door.castShadow=false;box(.06,.5,.06,mat(0x30343c),3.0,0,.05,'door',doorG);
+ // control box + HMI + E-stop
+ const bx=box(.55,1.1,.9,mat(0xe9ecf2,{metalness:.3,roughness:.5}),2.4,.55,1.1,'box');
+ const scrC=document.createElement('canvas');scrC.width=320;scrC.height=200;const scrT=new T3.CanvasTexture(scrC);scrT.encoding=T3.sRGBEncoding;
+ const scr=add(new T3.PlaneGeometry(.75,.47),new T3.MeshBasicMaterial({map:scrT}),2.45,1.3,1.0,'box');scr.rotation.order='YXZ';scr.rotation.y=Math.PI/2;scr.rotation.x=-.5;
+ box(.1,.5,.8,mat(0x30343c),2.4,1.28,1.0,'box').rotation.z=.5;
+ cyl(.11,.04,mat(0xf2c200),2.4,1.12,1.45,'estop');const es=cyl(.08,.09,mat(0xd7263d,{emissive:0x000000}),2.4,1.18,1.45,'estop');
+ // tower lamp
+ const lamp={};[['g',0x0f9d58,5.25],['y',0xe8a317,5.43],['r',0xd7263d,5.61]].forEach(([k,c,y])=>{lamp[k]=cyl(.07,.16,mat(c,{transparent:true,opacity:.55,emissive:0x000000}),1.8,y,-1.8,'lamp')});
+ cyl(.03,.2,mat(0x30343c),1.8,5.08,-1.8,'lamp');
+ // orbit
+ const O3={tgt:new T3.Vector3(.2,2.5,0),r:14,th:.62,ph:1.16,goal:null};
+ const VIEWS={iso:[.2,2.5,0,14,.62,1.16],front:[.2,2.6,0,13.5,0,1.5],side:[0,2.6,0,13.5,Math.PI/2,1.5],top:[0,1.5,0,11,.001,.05],work:[0,1.5,0,3.4,.4,.92]};
+ function place(){const s=Math.sin(O3.ph);cam.position.set(O3.tgt.x+O3.r*s*Math.sin(O3.th),O3.tgt.y+O3.r*Math.cos(O3.ph),O3.tgt.z+O3.r*s*Math.cos(O3.th));cam.lookAt(O3.tgt)}
+ const cvs=$('gl');let drag=null,pts=new Map(),pinch=0,moved=0;
+ cvs.addEventListener('contextmenu',e=>e.preventDefault());
+ cvs.addEventListener('pointerdown',e=>{cvs.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);drag={b:e.button===2||e.shiftKey?'pan':'rot',x:e.clientX,y:e.clientY};moved=0;O3.goal=null;$('auto').checked=false;
+  if(pts.size===2){const p=[...pts.values()];pinch=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])}cvs.style.cursor='grabbing'});
+ cvs.addEventListener('pointermove',e=>{hover(e);if(!drag||!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2){const p=[...pts.values()],d=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);if(pinch)O3.r=clamp(O3.r*pinch/d,1.5,20);pinch=d;return}
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+  if(drag.b==='rot'){O3.th-=dx*.008;O3.ph=clamp(O3.ph-dy*.008,.05,1.62)}else{const k=O3.r*.0016,rt=new T3.Vector3().setFromMatrixColumn(cam.matrix,0),up=new T3.Vector3().setFromMatrixColumn(cam.matrix,1);O3.tgt.addScaledVector(rt,-dx*k).addScaledVector(up,dy*k)}});
+ const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=0;if(pts.size===0){if(drag&&moved<6)click(e);drag=null;cvs.style.cursor='grab'}};
+ cvs.addEventListener('pointerup',up);cvs.addEventListener('pointercancel',up);
+ cvs.addEventListener('wheel',e=>{e.preventDefault();O3.goal=null;O3.r=clamp(O3.r*Math.exp(e.deltaY*.001),1.5,26)},{passive:false});
+ cvs.addEventListener('keydown',e=>{const k={ArrowLeft:[.08,0],ArrowRight:[-.08,0],ArrowUp:[0,.06],ArrowDown:[0,-.06]}[e.key];if(k&&C.st!=='ALIGN'){e.preventDefault();O3.th+=k[0];O3.ph=clamp(O3.ph-k[1],.05,1.62)}if(e.key==='+')O3.r=clamp(O3.r*.9,1.5,20);if(e.key==='-')O3.r=clamp(O3.r*1.1,1.5,26)});
+ document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{O3.goal=VIEWS[b.dataset.v]}));
+ const ray=new T3.Raycaster(),mv=new T3.Vector2();let hovered=null,sel=null;
+ function hit(e){const r=cvs.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,cam);
+  const hs=ray.intersectObjects(pick.filter(m=>m.visible&&(m.parent.visible)),false).filter(h=>!(h.object.userData.part==='glass'||h.object.userData.part==='door')||!$('glass').checked||true);
+  const solid=hs.find(h=>h.object.userData.part!=='glass'&&h.object.userData.part!=='door');return solid||hs[0]}
+ const tip=$('tip');
+ function hover(e){if(drag&&pts.size)return;const h=hit(e);const p=h&&h.object.userData.part;if(p){const r=cvs.getBoundingClientRect();tip.style.display='block';tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';tip.textContent=PARTS[p][0];cvs.style.cursor=p==='estop'?'pointer':'grab'}else tip.style.display='none'}
+ cvs.addEventListener('pointerleave',()=>tip.style.display='none');
+ function click(e){const h=hit(e),p=h&&h.object.userData.part;if(p==='estop'){estop();return}if(p==='door'){$('door').checked=!$('door').checked;$('door').dispatchEvent(new Event('change'));return}
+  const vi=$('vinfo');if(!p){vi.style.display='none';sel=null;return}sel=p;const d=PARTS[p];vi.style.display='block';
+  vi.innerHTML='';const b=document.createElement('b');b.textContent=d[0];const s=document.createElement('div');s.textContent=d[1];const tag=document.createElement('i');tag.className='src-'+d[2];tag.textContent=d[3];vi.append(b,s,tag)}
+ $('glass').addEventListener('change',e=>{glass.visible=e.target.checked});
+ // screen drawing
+ function screen(){const g=scrC.getContext('2d');g.fillStyle='#0d1424';g.fillRect(0,0,320,200);g.fillStyle=C.st==='FAULT'?'#d7263d':'#1240e0';g.fillRect(0,0,320,44);
+  g.fillStyle='#fff';g.font='bold 26px sans-serif';g.fillText(C.st,14,32);g.font='20px sans-serif';g.fillStyle='#e8ecf6';
+  g.fillText('TOOL '+P.Tt.toFixed(0)+' C',14,82);g.fillText('STAGE '+P.Ts.toFixed(0)+' C',14,114);g.fillText('FORCE '+Fm.toFixed(1)+' N',14,146);g.fillText('T '+T.toFixed(0)+' s',14,178);
+  g.fillStyle='#e4572e';g.fillRect(200,60,Math.min(100,P.Tt/4.3),16);g.fillStyle='#7d97ff';g.fillRect(200,124,Math.min(100,Fm*1.6),16);scrT.needsUpdate=true}
+ let hv=40,sT=0,dspDown=0;
+ function update(dt){
+  // visual head height [mm above contact]
+  const pv=pen();let tgtH;
+  if(M.mode==='manual'&&idle())tgtH=Math.max(-pv,0);
+  else if(['APPROACH','PRESS','DWELL','RELEASE'].includes(C.st))tgtH=Math.max(-pv,0)*10;
+  else if(C.st==='PICKUP')tgtH=8;else if(C.st==='COOL')tgtH=C.t<2?Math.max(-pv,0)*10:40;else if(C.st==='FAULT')tgtH=Math.max(hv,Math.max(-pv,0)*10);else tgtH=40;
+  hv+=(tgtH-hv)*Math.min(1,dt*(C.st==='APPROACH'&&hv>12?3:8));
+  const comp=clamp(Math.max(pv,0)*(opt.spring?.045:.002),0,.2);const die=P.dieTool?.03:0;const ty=1.28+(P.die==='bonded'&&!P.dieTool?.03:0)+die+hv*.01;
+  tool.position.y=ty+.075;ins.position.y=ty+.175;lc.position.y=ty+.26;spring.position.y=ty+.32;spring.scale.y=.3-comp;head.position.y=0;
+  const top=ty+.32+(.3-comp);carriage.position.y=top+.15;carriage.parent.children[1].position.y=top+.03;dieT.position.y=ty-.015;dieT.visible=P.dieTool;air.position.y=ty-.02;air.rotation.x=Math.PI;
+  airM.opacity=O.air&&!idle()?.25+.1*Math.sin(T*20):0;
+  const tc=heatRGB(P.Tt);toolM.color.setRGB(tc[0]/255,tc[1]/255,tc[2]/255).convertSRGBToLinear();toolM.emissive.setRGB(clamp((P.Tt-200)/250,0,1)*.7,clamp((P.Tt-300)/300,0,1)*.15,0);
+  const hc=heatRGB(P.Ts);htM.color.setRGB(hc[0]/255,hc[1]/255,hc[2]/255).convertSRGBToLinear();htM.emissive.setRGB(clamp((P.Ts-120)/300,0,1)*.5,clamp((P.Ts-200)/400,0,1)*.1,0);
+  // stage: manual XYθ or exaggerated align offset
+  const al=C.st==='ALIGN';const sx=(M.mode==='manual'?M.x:0)*.01+(al?A.dx*1e-3:0),sz=(M.mode==='manual'?M.y:0)*.01+(al?A.dy*1e-3:0);
+  xyG.position.set(sx,0,sz);thG.rotation.y=((M.mode==='manual'?M.th:0)+(al?A.dt*10:0))*Math.PI/180;
+  cone.material.opacity=al?.18:0;
+  // die positions
+  dieTr.visible=P.die==='tray';dieS.visible=P.die==='bonded'||P.die==='drop';dieS.position.set(P.die==='drop'?.09:0,P.die==='drop'?1.29:1.295,P.die==='drop'?.05:0);dieS.rotation.z=P.die==='drop'?.25:0;
+  glue.scale.set(Math.max(P.glue*.07,.001),1,Math.max(P.glue*.07,.001));
+  dspDown+=((O.disp||C.st==='DISPENSE'&&C.t<R.disp+.3)?1:0-dspDown)*Math.min(1,dt*6);dspIn.position.y=-dspDown*.28;
+  doorG.rotation.y+=(($('door').checked?-1.25:0)-doorG.rotation.y)*Math.min(1,dt*5);
+  const fa=C.st==='FAULT',blink=(T*2|0)%2;lamp.r.material.emissive.setHex(fa&&blink?0xd7263d:0);lamp.y.material.emissive.setHex(!fa&&!idle()?0xb07000:0);lamp.g.material.emissive.setHex(idle()&&!fa?0x0a8040:0);
+  es.material.emissive.setHex(IN.estop?0x550000:0);es.position.y=IN.estop?1.165:1.18;
+  sT+=dt;if(sT>.25){sT=0;screen()}
+   if(O3.goal){const g=O3.goal;O3.tgt.lerp(new T3.Vector3(g[0],g[1],g[2]),Math.min(1,dt*5));O3.r+=(g[3]-O3.r)*Math.min(1,dt*5);let dth=g[4]-O3.th;dth=Math.atan2(Math.sin(dth),Math.cos(dth));O3.th+=dth*Math.min(1,dt*5);O3.ph+=(g[5]-O3.ph)*Math.min(1,dt*5);if(Math.abs(g[3]-O3.r)<.01&&Math.abs(dth)<.002)O3.goal=null}
+  if($('auto').checked)O3.th+=dt*.25;
+  place();const r=cvs.getBoundingClientRect();if(r.width&&(cvs.width!==Math.round(r.width*rd.getPixelRatio())||cvs.height!==Math.round(r.height*rd.getPixelRatio()))){rd.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix()}
+  rd.render(sc,cam)}
+ place();return {update,sel:()=>sel}}
+// ---------- UI refresh ----------
+function ui(){
+ $('badge').textContent=C.st+(M.mode==='manual'&&idle()?' · 수동':'');$('badge').className='badge'+(C.st==='FAULT'?' fault':C.st==='DONE'?' done':'');$('clock').textContent=`t = ${T.toFixed(1)} s`;
+ const idx=S.indexOf(C.st);STEPS.forEach(([s])=>{const i=S.indexOf(s),el=$('c_'+s);let cls='st',p=0;
+  if(C.st==='FAULT'){if(stepT.last===s){cls+=' fault';p=1}else if(i<S.indexOf(stepT.last||'IDLE')){cls+=' done';p=1}}
+  else if(i===idx){cls+=' on';p=progress(s)}else if(i<idx||C.st==='DONE'){cls+=' done';p=1}
+  el.className=cls;$('cp_'+s).style.width=(p*100).toFixed(0)+'%'});
+ FN.forEach(f=>$('i_'+f[0]).classList.toggle('on',!!(C.f&F[f[0]])));
+ const set=(id,txt,frac,col)=>{$(id).textContent=txt;$(id+'b').style.width=(clamp(frac,0,1)*100).toFixed(0)+'%';if(col)$(id).style.color=col};
+ const hc=heatRGB(P.Tt);set('gTt',P.Tt.toFixed(1)+' °C',P.Tt/430,`rgb(${hc.map(Math.round)})`);set('gTs',P.Ts.toFixed(1)+' °C',P.Ts/430);set('gF',Fm.toFixed(2)+' N',Fm/60,Fm>55?'var(--bad)':'');
+ set('gZ',(-P.z).toFixed(2)+' mm',clamp(-P.z,0,60)/60);set('gV',P.vac.toFixed(0)+' kPa',P.vac/80);set('gTb',P.Tb.toFixed(1)+' °C',(P.Tb-20)/30,P.Tb>40?'var(--bad)':'');
+ set('gWs',O.sw.toFixed(0)+' W',O.sw/300);set('gWt',O.tw.toFixed(0)+' W',O.tw/150);
+ const man=M.mode==='manual'&&idle();$('manP').classList.toggle('dis',!man);$('manState').textContent=man?'사용 중':'IDLE·수동 모드에서 사용';
+ const ed=idle();RD.forEach(r=>$('r_'+r[0]).disabled=!ed);$('start').disabled=!ed;$('abort').disabled=ed||C.st==='FAULT';$('reset').disabled=C.st!=='FAULT';
+ const H2={IDLE:'레시피를 확인하고 START를 누르세요. 수동 조작 모드에서는 X·Y·θ·Z를 직접 움직이고 진공·예열·토출을 따로 시험할 수 있습니다.',PREHEAT:'기판과 툴을 150 °C로 예열합니다. 배속을 높이면 빨리 진행됩니다.',DISPENSE:'디스펜서가 내려와 접착제를 토출합니다.',ALIGN:'오른쪽 카메라 화면에서 파란 사각형(다이 마크)을 십자(기판 마크) 중심으로 조그하거나 자동 정렬을 누르세요. 3D에서는 스테이지 이동을 100배 과장해 보여 줍니다.',PICKUP:'진공으로 다이를 흡착합니다.',APPROACH:'고속 접근 후 0.2 mm/s 저속으로 접촉을 탐색합니다 (0.5 N 이상이면 접촉). 3D의 Z 이동은 접촉 근처에서 10배 과장됩니다.',PRESS:'하중 PI 제어로 1 s 동안 목표 하중까지 올립니다. 스프링이 압축되는 것을 보세요.',DWELL:'하중을 유지하며 툴을 20 °C/s로 펄스 가열합니다. 툴 열팽창을 하중 루프가 보상합니다.',RELEASE:'하중을 1 s에 걸쳐 해제합니다.',COOL:'에어 냉각과 함께 헤드가 후퇴합니다.',DONE:'완료. 다시 START로 새 기판을 본딩하거나 수동 조작으로 전환할 수 있습니다.',FAULT:'FAULT 래치: 히터·진공 OFF, 하중이 있으면 후퇴. 원인(고장 주입, E-STOP, 도어)을 해제한 뒤 RESET을 누르세요.'};
+ $('hint').textContent=H2[C.st];$('hint').classList.toggle('bad',C.st==='FAULT');
+ document.querySelectorAll('.next').forEach(e=>e.classList.remove('next'));
+ if($('guide').checked){const nx=C.st==='FAULT'?(C.f&(F.ESTOP)?'estop':'reset'):C.st==='ALIGN'?'autoA':idle()&&M.mode==='auto'?'start':null;if(nx)$(nx).classList.add('next')}
+ drawCam();chart($('chT'),[[1,'var(--heat)',0],[2,'var(--heat)',1],[3,'var(--co2)',0],[6,'var(--ok)',0]],450,430);chart($('chF'),[[4,'var(--co2)',0],[5,'var(--mute)',1]],70,60)}
+// ---------- main loop ----------
+try{G=build3D()}catch(e){console.error(e);G=null}
+if(!G){$('fb').style.display='block';$('gl').style.display='none'}
+let last=performance.now(),acc=0,uiT=0;
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+ if(running){acc+=dt*(+$('speed').value);let n=0;while(acc>=DT&&n<4000){step();hT+=DT;if(hT>=.1){hT=0;rec()}acc-=DT;n++}if(n>=4000)acc=0}
+ if(G)G.update(dt);uiT+=dt;if(uiT>.1){uiT=0;ui()}requestAnimationFrame(loop)}
+logE('시뮬레이터 준비. 기본 레시피: 기판 150 °C, 툴 400 °C, 50 N, 16 s');requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
