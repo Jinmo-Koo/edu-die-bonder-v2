@@ -4,6 +4,9 @@
 > 장비를 고도화하고(Improvement), 기술 보고서(Report)와 시뮬레이션 시연 영상(Demo)을 함께 정리했습니다.
 > 작성: 20251016 구진모
 
+**▶ 3D 조작 시뮬레이터 바로 실행 (설치 불필요): https://jinmo-koo.github.io/edu-die-bonder-v2/web/**  
+**▶ 기능 시연 영상 (54초, 음성): [media/sim3d_demo/sim3d_demo_54s_voice.mp4](media/sim3d_demo/sim3d_demo_54s_voice.mp4)**
+
 <p align="center"><img src="docs/figures/force_control.png" width="85%"></p>
 
 ## 1. 한눈에 보기: v1 → v2
@@ -72,7 +75,7 @@ Windows는 `tools/run_all.sh` 대신 각 `python sim/*.py`를 실행하고, 펌�
 
 ### 3D 조작 시뮬레이터 (`web/index.html`)
 
-설치 없이 브라우저로 `web/index.html`을 열면 3D 디지털 트윈으로 장비를 직접 운전해 볼 수 있습니다(인터넷 불필요).
+온라인: https://jinmo-koo.github.io/edu-die-bonder-v2/web/ · 오프라인: 설치 없이 브라우저로 `web/index.html`을 열면 3D 디지털 트윈으로 장비를 직접 운전해 볼 수 있습니다(인터넷 불필요).
 소스는 `web/src/simulator.html`이며 `python tools/build_web.py`로 three.js를 인라인해 `web/index.html`을 만듭니다. 펌웨어 `bonder_core`와 같은 상태머신·PID·인터락,
 `sim_host`와 같은 플랜트 모델을 JavaScript로 옮겨 10 ms 주기로 실행합니다.
 
