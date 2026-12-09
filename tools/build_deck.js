@@ -334,27 +334,74 @@ resultSlide("비전: 텔레센트릭 렌즈 + 서브픽셀 정합으로 30회 �
 
 // =============== 14. 시연 ===============
 pres.addSection({ title: "시연" });
+const LINK = () => SIM_URL ? [{ text: "접속: " + SIM_URL, options: { hyperlink: { url: SIM_URL }, color: C.accent1, bold: true } }] : [{ text: "web/index.html (브라우저로 열기)", options: { color: C.accent1, bold: true } }];
 {
-  const s = content("시연", "시연: 음성 설명 영상과 직접 조작하는 온라인 시뮬레이터");
+  const s = content("시연", "시연: 음성 설명 영상과 직접 조작하는 3D 시뮬레이터");
   card(s, 0.6, 1.4, 5.9, 5.35);
   fit(FIG("digital_twin_dwell.png"), 1280, 720, 0.75, 1.55, 5.6, 3.15, s);
   txt(s, "디지털 트윈 영상 (3분, 나레이션)", { x: 0.85, y: 4.85, w: 5.4, h: 0.4, fontSize: 15, bold: true });
   txt(s, "열·하중·비전 해석과 펌웨어 시퀀스를 한 화면에서 재생하고, 고장 주입 장면까지 보여 줍니다.\nmedia/edu_die_bonder_v2_simulation.mp4", { x: 0.85, y: 5.3, w: 5.4, h: 1.3, fontSize: 12, color: C.text2 });
   card(s, 6.8, 1.4, 5.9, 5.35, C.text1);
-  txt(s, "온라인 조작 시뮬레이터", { x: 7.1, y: 1.65, w: 5.3, h: 0.5, fontSize: 20, bold: true, color: C.background1 });
-  const feats = [
-    "START·ABORT·RESET·E-STOP으로 실제 시퀀스 운전",
-    "카메라 화면을 보며 XYθ 조그로 직접 정렬 (±1 µm)",
-    "레시피 변경: 온도·하중·유지 시간·도포 시간",
-    "고장 주입 6종 → 인터락 래치 확인",
-    "안티와인드업·피드포워드·스프링을 끄고 v1과 비교",
-  ];
+  fit(FIG("sim/sim_dwell_3d.png"), 1780, 1542, 7.05, 1.55, 2.75, 2.4, s);
+  txt(s, "3D 조작 시뮬레이터", { x: 9.95, y: 1.6, w: 2.55, h: 0.8, fontSize: 18, bold: true, color: C.background1 });
+  txt(s, "브라우저에서 장비를 직접 운전하는 디지털 트윈. 가압 중 툴이 400 °C로 달아오르고 스프링이 눌립니다.", { x: 9.95, y: 2.45, w: 2.55, h: 1.5, fontSize: 12, color: C.background2 });
+  const feats = ["펌웨어와 같은 상태머신·PID·인터락을 10 ms 주기로 실행", "자동 공정 + 수동 조그(X·Y·θ·Z, 진공·예열·토출)", "카메라 화면으로 XYθ 정렬, 고장 주입·인터락 시험", "설치 없이 HTML 파일 하나로 실행 (인터넷 불필요)"];
   s.addText(feats.map((f, i) => ({ text: f, options: { bullet: true, breakLine: i < feats.length - 1 } })),
-    { x: 7.1, y: 2.35, w: 5.3, h: 2.6, fontSize: 15, color: C.background1, paraSpaceAfter: 12, margin: 0, valign: "top", isTextBox: true, objectName: nm("t") });
-  txt(s, "펌웨어 bonder_core와 같은 상태머신·PID·인터락을 브라우저에서 10 ms 주기로 실행", { x: 7.1, y: 5.0, w: 5.3, h: 0.65, fontSize: 12, color: C.accent6 });
-  const link = SIM_URL ? [{ text: "접속: " + SIM_URL, options: { hyperlink: { url: SIM_URL }, color: C.accent1, bold: true } }] : [{ text: "web/index.html (브라우저로 열기)", options: { color: C.accent1, bold: true } }];
-  txt(s, link, { x: 7.1, y: 5.7, w: 5.3, h: 0.8, fontSize: 12 });
-  s.addNotes("발표 중에는 온라인 시뮬레이터에서 START를 눌러 예열부터 정렬, 가압, 냉각까지 한 사이클을 돌리고, 가압 중 이물 간섭을 주입해 OVERLOAD 인터락이 걸리는 모습을 보여 줍니다. 레포의 web/index.html 파일을 브라우저로 열어도 같은 시뮬레이터가 동작합니다.");
+    { x: 7.05, y: 4.15, w: 5.45, h: 1.75, fontSize: 13, color: C.background1, paraSpaceAfter: 5, margin: 0, valign: "top", isTextBox: true, objectName: nm("t") });
+  txt(s, LINK(), { x: 7.05, y: 6.05, w: 5.45, h: 0.55, fontSize: 12 });
+  s.addNotes("시연은 두 가지입니다. 하나는 나레이션이 들어간 3분짜리 디지털 트윈 영상이고, 다른 하나는 청중이 직접 조작할 수 있는 3D 시뮬레이터입니다.");
+}
+
+// =============== 15. 3D 시뮬레이터 화면 구성 ===============
+{
+  const s = content("시연", "3D 조작 시뮬레이터: 한 화면에서 운전·관찰·정렬·감시");
+  const iw = 8.4, ih = iw * 2000 / 3200;
+  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 0.55, y: 1.35, w: iw + 0.1, h: ih + 0.1, rectRadius: 0.05, fill: { color: C.background2 }, line: { color: C.accent6, width: 0.75 }, objectName: nm("frame") });
+  img(s, FIG("sim/sim_dwell_ui.png"), 0.6, 1.4, iw, ih);
+  // 화면 위 번호 표시 (스크린샷 좌표 비율)
+  const marks = [[0.03, 0.12], [0.30, 0.20], [0.24, 0.86], [0.79, 0.11], [0.79, 0.44]];
+  marks.forEach((m, i) => circleNum(s, i + 1, 0.6 + iw * m[0] - 0.19, 1.4 + ih * m[1] - 0.19, 0.38));
+  const items = [
+    ["운전 패널", "자동/수동 모드, START·ABORT·RESET, E-STOP, 도어·통신 스위치, 수동 조그, 레시피"],
+    ["3D 디지털 트윈", "MISUMI CAD 배치를 따른 장비 모델. 드래그 회전·확대, 부품 클릭 시 형번·출처 표시"],
+    ["공정 단계 카드", "예열 → 도포 → 정렬 → 흡착 → 접근 → 가압 → 유지·가열 → 이형 → 냉각 진행률"],
+    ["실시간 모니터", "툴·기판·스테이지 온도, 하중, Z 높이, 진공, 히터 출력"],
+    ["비전 정렬", "두 피듀셜 마크 화면, ΔX·ΔY·Δθ 판정, XYθ 조그와 자동 정렬"],
+  ];
+  items.forEach((it, i) => {
+    const y = 1.4 + i * 1.04;
+    circleNum(s, i + 1, 9.35, y + 0.02, 0.38);
+    txt(s, it[0], { x: 9.85, y, w: 2.85, h: 0.38, fontSize: 14, bold: true, valign: "middle" });
+    txt(s, it[1], { x: 9.85, y: y + 0.4, w: 2.85, h: 0.6, fontSize: 11, color: C.text2 });
+  });
+  txt(s, "아래쪽(스크롤): 온도·하중 그래프, 고장 주입, 설계 비교(v1 방식), 인터락 10종, 이벤트 로그, CSV 복사", { x: 0.6, y: 1.5 + ih + 0.1, w: iw, h: 0.45, fontSize: 12, color: C.text2 });
+  s.addNotes("화면은 왼쪽 운전 패널, 가운데 3D 디지털 트윈과 공정 단계 카드, 오른쪽 실시간 모니터와 비전 정렬로 구성됩니다. 장비 HMI처럼 한 화면에서 운전하고, 관찰하고, 정렬하고, 감시할 수 있게 했습니다.");
+}
+
+// =============== 16. 3D 시뮬레이터 기능 ===============
+{
+  const s = content("시연", "3D 조작 시뮬레이터 기능: 중간 시뮬레이터에서 무엇이 좋아졌나");
+  card(s, 0.6, 1.4, 4.6, 5.35);
+  fit(FIG("sim/sim_dwell_3d.png"), 1780, 1542, 0.75, 1.55, 4.3, 3.73, s);
+  txt(s, "가압·유지 단계 확대: 400 °C로 가열된 툴(빨강)이 다이를 누르고 컴플라이언스 스프링이 압축됨", { x: 0.8, y: 5.4, w: 4.2, h: 0.75, fontSize: 11, color: C.text2 });
+  txt(s, "Z·정렬 이동은 눈에 보이도록 10~100배 과장 표시", { x: 0.8, y: 6.15, w: 4.2, h: 0.4, fontSize: 11, bold: true, color: C.accent1 });
+  const F = [
+    ["실제 제어 로직으로 동작", "정해진 애니메이션이 아니라 펌웨어 상태머신·PID·인터락과 SIL 플랜트 모델의 계산 결과로 움직임"],
+    ["수동 조작 모드", "X·Y·θ·Z 조그, Z 0.05 mm 미세 이송, 진공·예열·토출 개별 시험, 접촉 시 하중 계측"],
+    ["비전 정렬 실습", "카메라 화면을 보며 ±1 µm·0.01° 이내로 직접 정렬하거나 자동 비전 보정"],
+    ["고장 주입·인터락", "열전대 단선·이물·진공 누설·히터 고장, E-STOP·도어 → FAULT 래치와 RESET 조건"],
+    ["v1 설계와 비교", "안티와인드업·툴 피드포워드·컴플라이언스 스프링을 끄면 v1 문제가 재현됨"],
+    ["부품 정보와 가이드", "부품 클릭 시 MISUMI 실물/가정/v2 신규 구분, 다음 조작 강조, 알림, Esc 비상정지"],
+  ];
+  const cw = 3.6, ch = 1.6;
+  F.forEach((f, i) => {
+    const x = 5.5 + (i % 2) * (cw + 0.2), y = 1.4 + Math.floor(i / 2) * (ch + 0.27);
+    card(s, x, y, cw, ch);
+    circleNum(s, i + 1, x + 0.2, y + 0.2, 0.38);
+    txt(s, f[0], { x: x + 0.7, y: y + 0.2, w: cw - 0.85, h: 0.38, fontSize: 14, bold: true, valign: "middle" });
+    txt(s, f[1], { x: x + 0.2, y: y + 0.7, w: cw - 0.4, h: 0.85, fontSize: 11, color: C.text2 });
+  });
+  s.addNotes("중간고사 때 만든 시뮬레이터는 정해진 순서를 보여 주는 데모였다면, 이번 시뮬레이터는 펌웨어와 같은 제어 로직으로 동작하는 디지털 트윈입니다. 수동 조작, 비전 정렬, 고장 주입, v1 설계 비교, 부품 정보까지 교육용 실습 도구로 쓸 수 있게 만들었습니다.");
 }
 
 // =============== 15. 마무리 ===============

@@ -494,7 +494,7 @@ function build3D(){if(!window.THREE)return null;const T3=THREE;let rd;
  cyl(.03,.2,mat(0x30343c),1.8,5.08,-1.8,'lamp');
  // orbit
  const O3={tgt:new T3.Vector3(.2,2.5,0),r:14,th:.62,ph:1.16,goal:null};
- const VIEWS={iso:[.2,2.5,0,14,.62,1.16],front:[.2,2.6,0,13.5,0,1.5],side:[0,2.6,0,13.5,Math.PI/2,1.5],top:[0,1.5,0,11,.001,.05],work:[0,1.5,0,3.4,.4,.92]};
+ const VIEWS={iso:[.2,2.5,0,14,.62,1.16],front:[.2,2.6,0,13.5,0,1.5],side:[0,2.6,0,13.5,Math.PI/2,1.5],top:[0,1.5,0,11,.001,.05],work:[0,1.55,0,2.6,.5,1.2]};
  function place(){const s=Math.sin(O3.ph);cam.position.set(O3.tgt.x+O3.r*s*Math.sin(O3.th),O3.tgt.y+O3.r*Math.cos(O3.ph),O3.tgt.z+O3.r*s*Math.cos(O3.th));cam.lookAt(O3.tgt)}
  const cvs=$('gl');let drag=null,pts=new Map(),pinch=0,moved=0;
  cvs.addEventListener('contextmenu',e=>e.preventDefault());
